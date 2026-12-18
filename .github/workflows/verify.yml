@@ -11,4 +11,6 @@ jobs:
         with:
           node-version: 22
       - run: node --check web/app.js
-      - run: node --test tests/clinic.test.js
+      - run: node --check web/firebase.mjs
+      - run: node --check web/operations.js
+      - run: node --test tests/*.test.js
