@@ -1,5 +1,7 @@
 # DentalCare
 
+[Open the live demo](https://dentalcare-sen4100.netlify.app/) · [Project board](https://github.com/users/tarekjundi10/projects/2/views/1) · [Delivery plan](PLAN.md)
+
 A browser-based scheduling and treatment chart demo for one dental clinic. Reception can register a patient and find a free slot across three dentists. The dentist can open the same visit, select a tooth and review the patient's procedure history.
 
 **Use fictional data only.** Demo edits stay in local browser storage. The role switch illustrates two workflows. It provides no authentication or security boundary. This academic prototype is unsuitable for clinical records.
