@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Demo-only clinic, not intended for real patient records.
+    // staff/{uid}: role ('Dentist' or 'Receptionist'), provisioned by console admin.
+    // clinic/state: monotonically increasing integer version; used by client transactions.
+    // patients/{id}: immutable id, name (2-65 chars), phone (7-24 chars), dob (YYYY-MM-DD).
+    // appointments/{id}: immutable id, patient ID, doctor index, date (YYYY-MM-DD),
+    // start/duration (minutes), service enum, status enum.
+    // treatments/{id}: immutable id, patient ID, tooth number, doctor index, date,
+    // service enum, notes (0-500 chars); append-only and readable only by dentists.
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner(uid) { return isAuthenticated() && request.auth.uid == uid; }
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function isStaff() {
+      return isAuthenticated() && exists(staffPath()) &&
+        get(staffPath()).data.role in ['Dentist', 'Receptionist'];
+    }
+    function isDentist() {
+      return isAuthenticated() && exists(staffPath()) && get(staffPath()).data.role == 'Dentist';
+    }
+    function fields(d, allowed) { return d.keys().hasAll(allowed) && d.keys().hasOnly(allowed); }
+    function text(d, min, max) { return d is string && d.size() >= min && d.size() <= max; }
+    function validId(id) { return text(id, 1, 64) && id.matches('^[A-Za-z0-9-]{1,64}$'); }
+    function validDate(d) {
+      return text(d, 10, 10) && d.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+    function validDoctor(d) { return d is int && d >= 0 && d <= 2; }
+    function validService(s) { return s in ['Check-up','Cleaning','Filling','Consultation','Crown fitting','Follow-up']; }
+    function validPatientRef(id) {
+      return validId(id) && exists(/databases/$(database)/documents/patients/$(id));
+    }
+    function statePath() { return /databases/$(database)/documents/clinic/state; }
+    function isValidState(d) { return fields(d,['version']) && d.version is int && d.version >= 0 && d.version < 2147483647; }
+    // Every clinic data mutation must accompany a revision increment in one atomic operation.
+    function revisionAdvanced() {
+      return exists(statePath()) && isValidState(getAfter(statePath()).data) &&
+        getAfter(statePath()).data.version == get(statePath()).data.version + 1;
+    }
+    function idUnchanged() { return request.resource.data.id == resource.data.id; }
+    function isValidPatient(d, id) {
+      return fields(d,['id','name','phone','dob']) && validId(id) && d.id == id &&
+        text(d.name,2,65) && d.name.matches('.*[^ ].*') && text(d.phone,7,24) &&
+        d.phone.matches('^[+() -]*[0-9]([+() -]*[0-9]){6,14}[+() -]*$') && validDate(d.dob);
+    }
+    function isValidAppointment(d, id) {
+      return fields(d,['id','patient','doctor','date','start','duration','service','status']) &&
+        validId(id) && d.id == id && validPatientRef(d.patient) && validDoctor(d.doctor) && validDate(d.date) &&
+        d.start is int && d.start >= 480 && d.start % 15 == 0 &&
+        d.duration is int && d.duration in [30,45,60,75,90] && d.start + d.duration <= 1080 &&
+        validService(d['service']) && d['status'] in ['Booked','Arrived','Completed','Cancelled'];
+    }
+    function validTransition() {
+      let before = resource.data.status;
+      let after = request.resource.data.status;
+      return before in ['Booked','Arrived'] &&
+        (after == before || ((after == 'Cancelled' || (before == 'Booked' && after == 'Arrived') ||
+        (before == 'Arrived' && after == 'Completed')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+    }
+    function isValidTreatment(d, id) {
+      return fields(d,['id','patient','tooth','doctor','date','service','notes']) && validId(id) && d.id == id &&
+        validPatientRef(d.patient) && validDoctor(d.doctor) && validDate(d.date) && validService(d['service']) &&
+        d.tooth is int && d.tooth in [11,12,13,14,15,16,17,18,21,22,23,24,25,26,27,28,31,32,33,34,35,36,37,38,41,42,43,44,45,46,47,48] && text(d.notes,0,500);
+    }
+    match /staff/{uid} {
+      allow get: if isOwner(uid);
+      // Only a trusted Firebase Console / Admin SDK administrator may provision roles.
+      allow list, create, update, delete: if false;
+    }
+    match /clinic/state {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidState(request.resource.data) && request.resource.data.version == 0;
+      allow update: if isStaff() && isValidState(request.resource.data) && request.resource.data.version == resource.data.version + 1;
+      allow delete: if false;
+    }
+    match /patients/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidPatient(request.resource.data,id) && revisionAdvanced();
+      allow update: if isStaff() && isValidPatient(request.resource.data,id) && idUnchanged() && revisionAdvanced();
+      allow delete: if false;
+    }
+    match /appointments/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidAppointment(request.resource.data,id) && request.resource.data.status == 'Booked' && revisionAdvanced();
+      allow update: if isStaff() && isValidAppointment(request.resource.data,id) && idUnchanged() && validTransition() && revisionAdvanced();
+      allow delete: if false;
+    }
+    match /treatments/{id} {
+      allow read: if isDentist();
+      allow create: if isDentist() && isValidTreatment(request.resource.data,id) && revisionAdvanced();
+      allow update, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

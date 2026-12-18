@@ -1,5 +1,9 @@
 # DentalCare delivery plan
 
+**Baseline and current release.** The eleven issues below describe the original local demo. The later staff workspace uses Firebase Authentication and Firestore alongside the independent local demo. The current local suite passes 21 checks. Multi-device cloud acceptance and team rehearsal remain open.
+
+The proposed defense schedule covers 17 management packages (46 person-hours) and four original demo packages (22 person-hours). Its 54-hour critical path includes the resource constraint on the engineer. The issue estimates below overlap that 68-hour model. Do not add the two totals. Neither baseline includes the later Firebase and interface revisions.
+
 This working plan covers the eleven issues added for the browser demonstration. It supplements the five branches and seventeen work packages in the original management WBS. Estimates are a planning exercise, not recorded time. Issue ownership indicates responsibility for review and delivery.
 
 ## Scope and change log
