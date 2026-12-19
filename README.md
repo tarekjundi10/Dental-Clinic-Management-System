@@ -1,6 +1,6 @@
 # DentalCare
 
-[Open the live demo](https://dentalcare-sen4100.netlify.app/) · [Project board](https://github.com/users/tarekjundi10/projects/2/views/1) · [Delivery plan](PLAN.md)
+[Open the live demo](https://management-dental.netlify.app/) · [Project board](https://github.com/users/tarekjundi10/projects/2/views/1) · [Delivery plan](PLAN.md)
 
 A browser-based scheduling and treatment chart demo for one dental clinic. Reception can register a patient and find a free slot across three dentists. The dentist can open the same visit, select a tooth and review the patient's procedure history.
 
@@ -48,7 +48,7 @@ Netlify serves the `web` directory without a build step. The Firebase project is
 
 1. In Firebase Console, ensure the project has a registered Web app, a Standard Firestore `(default)` database and Email/Password authentication enabled.
 2. Publish the repository's `firestore.rules` in Firestore → **Rules**. Alternatively, from the repository root, after signing in to Firebase CLI, run `npx -y firebase-tools@latest deploy --only firestore:rules --project dentalcare-d18da --dry-run`, review the result, and then run the same command without `--dry-run`. Do not use publicly readable test mode.
-3. In Authentication → Settings → Authorized domains, add `dentalcare-sen4100.netlify.app` and `localhost` for local testing if absent.
+3. In Authentication → Settings → Authorized domains, add `management-dental.netlify.app` and `localhost` for local testing if absent.
 4. In Authentication → Users, create a fictional staff test account with a password that is not used elsewhere. Copy its UID (not its password).
 5. In Firestore → Data, create a collection named `staff`, and a document with the copied UID as its document ID. Add field `role` of type string with value `Dentist` or `Receptionist` (case-sensitive). Only a trusted project administrator can assign roles, never the client app. Repeat for each staff account. Sign in with the newly created account; the empty workspace initializes `clinic/state` automatically.
 6. Deploy the code on Netlify and test a full patient, appointment and treatment workflow using fictional records. Verify cloud data from a second signed-in device, and verify receptionists cannot access treatment records. The local demo remains available with independent storage.
