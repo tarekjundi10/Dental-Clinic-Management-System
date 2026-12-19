@@ -3,8 +3,12 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'htt
 import {getFirestore,collection,doc,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 // Firebase's browser configuration identifies this project. It contains no service-account credentials.
+const response=await fetch('./firebase-config.json',{cache:'no-store'});
+if(!response.ok)throw new Error('Firebase web configuration unavailable');
+const {apiKey}=await response.json();
+if(!apiKey)throw new Error('Firebase browser key missing');
 const config={
-  apiKey:'AIzaSyB1aJ4mbxgjdPSAV10_tBkRVuToYayBaMQ',
+  apiKey,
   authDomain:'dentalcare-d18da.firebaseapp.com',
   projectId:'dentalcare-d18da',
   storageBucket:'dentalcare-d18da.firebasestorage.app',

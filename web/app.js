@@ -1,6 +1,8 @@
 'use strict';
 const {day,clock,teeth,seed,patientError,conflict,digits}=Clinic
 const $=id=>document.getElementById(id)
+let receptionPreview=false
+const viewingRole=()=>mode==='cloud'&&receptionPreview?'Receptionist':role
 const key='dentalcare.demo.1'
 let data=seed(),storage=true,mode='login',cloud,cloudUser=null,cloudVersion=-1,busy=false,revisionSession=0
 let loginMessage='Connecting to Firebase…',loginError='',authReady=false,cloudSessionStop
@@ -31,7 +33,7 @@ function saveDemo(message){
   $('modal').close();render();notify(storage?message:'Storage unavailable. Changes last until refresh.')
 }
 const newPatientId=()=> 'P-'+uid().replace(/-/g,'').slice(0,12).toUpperCase()
-function resetNavigation(){date=day();page='Overview';person='';tooth=0;filter=-1;view='Calendar'}
+function resetNavigation(){receptionPreview=false;date=day();page='Overview';person='';tooth=0;filter=-1;view='Calendar'}
 function activateDemo(){
   ++revisionSession;mode='demo';cloudUser=null;role='Dentist';cloudVersion=-1
   try{data=JSON.parse(localStorage.getItem(key))||seed();storage=true}catch{data=seed();storage=false}
@@ -99,9 +101,9 @@ function render(){
   $('sidebar').innerHTML=`<div class="brand">${icon('tooth')}DentalCare</div>
     <nav><small>Workspace</small>${['Overview','Schedule','Patients','Clinic'].map(n=>btn(icon(n)+n,n,page===n?'active':'')).join('')}</nav>
     <div class="asideBottom"><small>${mode==='cloud'?'Cloud workspace':'Local demo'}</small><p>Fictional patients only</p>
-    ${btn(avatar(role==='Dentist'?data.doctors[0]:'Deniz Aral',0)+`<span>${mode==='cloud'?esc(cloudUser.email||'Staff member'):role==='Dentist'?data.doctors[0]:'Deniz Aral'}<small>${role}</small></span>`+icon('down'),mode==='cloud'?'logout':'role','account')}</div>`
+    ${btn(avatar(mode==='cloud'?cloudUser.email||'Staff':role==='Dentist'?data.doctors[0]:'Deniz Aral',0)+`<span>${mode==='cloud'?esc(cloudUser.email||'Staff member'):role==='Dentist'?data.doctors[0]:'Deniz Aral'}<small>${receptionPreview?'Receptionist preview':role}</small></span>`+icon('down'),'profile','account','My profile')}</div>`
   $('bar').innerHTML=`<h1>${person?"Patient record":page}</h1><div class="row">${btn(icon('search')+'Find patient <kbd>/</kbd>','search','quiet')+btn(icon('plus')+(page==='Patients'&&!person?'Add patient':'New appointment'),page==='Patients'&&!person?'newPatient':'book','primary')}</div>`
-  $('page').innerHTML=({Schedule:schedule,Patients:directory,Overview:overview,Clinic:clinic})[page]()
+  $('page').innerHTML=(receptionPreview?'<div class="tools" style="margin-bottom:18px"><b>Receptionist preview</b>'+btn('Return to dentist','endPreview')+'</div>':'')+({Schedule:schedule,Patients:directory,Overview:overview,Clinic:clinic})[page]()
 }
 function schedule(){
   const start=day(date,-((new Date(date+'T12:00').getDay()+6)%7))
@@ -143,8 +145,23 @@ function overview(){
   <div class="rail"><div class="waiting"><div class="row">${icon('time')} Waiting room <b>${arrived}</b></div>${queue.map(v=>btn(esc(patient(v.patient).name)+' · '+clock(v.start)+icon('right'),'visit:'+v.id)).join('')||'<p>No patients waiting</p>'}</div>
   <h3>Dentist availability</h3><div class="sheet">${load}</div>${btn(icon('plus')+'Register patient','newPatient','register')}</div></div>`
 }
+function profilePanel(){
+  const identity=mode==='cloud'?cloudUser.email||'Staff member':role==='Dentist'?data.doctors[0]:'Deniz Aral'
+  const summary='<div class="profile">'+avatar(identity,0)+'<div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(identity)+'</b><small>'+role+' · '+(mode==='cloud'?'Staff account':'Local demo')+'</small></div></div>'
+  if(mode==='demo')return modal('My profile',summary+'<p>Choose a demo role. Only dentists can see the treatment chart.</p><div class="row wrap">'+['Dentist','Receptionist'].map(r=>btn(r,'switch:'+r,role===r?'primary':'')).join('')+'</div>')
+  const preview=role==='Dentist'?'<p>Preview reception with your current account. Bookings and patient edits still save to the shared clinic.</p>'+btn(receptionPreview?'Return to dentist':'Preview receptionist view',receptionPreview?'endPreview':'preview','primary'):'<p>You can register patients, manage appointments and check in arrivals.</p>'
+  modal('My profile',summary+preview+'<p>To use a separate staff account, sign in with its email and password.</p><footer>'+btn('Switch account','changeAccount')+btn('Sign out','logout','danger')+'</footer>')
+}
+function changeAccount(){
+  modal('Switch account','<p>Enter the other staff account’s credentials. For reception, use the account assigned the Receptionist role.</p>'+field('Email address','email','','email','autocomplete="username"')+field('Password','password','','password','autocomplete="current-password"'),'Sign in',async f=>{
+    busy=true
+    try{await cloud.login(f.email.trim(),f.password);$('modal').close()}
+    catch{return 'Could not sign in. Check the email address and password.'}
+    finally{busy=false}
+  })
+}
 function clinic(){
-  return `<h2>Clinic team</h2><div class="sheet">${[...data.doctors,'Deniz Aral','Selma Eren'].map((n,i)=>`<div class="person">${avatar(n,i)}<b>${n}</b>${i<3?'Dentist':'Receptionist'}</div>`).join('')}</div><h3>${mode==='cloud'?'Cloud workspace':'Demo settings'}</h3><p>Clinic hours are 08:00-18:00. Dates and times use the browser's local clock.</p><p>${mode==='cloud'?'Changes sync across authorized devices. Your role is assigned by the project administrator.':(storage?'Records stay in this browser.':'Browser storage unavailable.')+' The role switch simulates access for a demonstration.'} Use fictional data only.</p><div class="row">${mode==='cloud'?btn('Sign out','logout'):btn('Switch role','role')+btn('Reset demo data','reset','danger')+btn('Cloud sign in','cloudLogin','primary')}</div>`
+  return `${mode==='cloud'?'<h2>My account</h2><p>'+esc(cloudUser.email||'Staff member')+' · '+role+'</p><h3>Scheduling roster</h3><p>Roster names are fictional. Staff sign-ins are managed separately.</p>':'<h2>Clinic team</h2>'}<div class="sheet">${[...data.doctors,'Deniz Aral','Selma Eren'].map((n,i)=>`<div class="person">${avatar(n,i)}<b>${n}</b>${i<3?'Dentist':'Receptionist'}</div>`).join('')}</div><h3>${mode==='cloud'?'Cloud workspace':'Demo settings'}</h3><p>Clinic hours are 08:00-18:00. Dates and times use the browser's local clock.</p><p>${mode==='cloud'?'Changes sync across authorized devices. Your role is assigned by the project administrator.':(storage?'Records stay in this browser.':'Browser storage unavailable.')+' The role switch simulates access for a demonstration.'} Use fictional data only.</p><div class="row wrap">${mode==='cloud'?btn('My profile','profile','primary')+btn('Switch account','changeAccount'):btn('Switch role','role')+btn('Reset demo data','reset','danger')+btn('Cloud sign in','cloudLogin','primary')}</div>`
 }
 function results(q=''){
   const matches=data.patients.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.id.toLowerCase().includes(q.toLowerCase())||(digits(q)&&digits(p.phone).includes(digits(q))))
@@ -156,7 +173,7 @@ function directory(){
   const p=patient(person);if(!p){person='';return searchBar()}
   const history=data.records.filter(r=>r.patient===person).sort((a,b)=>b.date.localeCompare(a.date))
   return `${btn(icon('left')+'All patients','Patients','quiet')}<div class="profile">${avatar(p.name,1)}<div><h2>${esc(p.name)}</h2><small>${p.id} &nbsp; / &nbsp; ${nice(p.dob)} &nbsp; / &nbsp; ${esc(p.phone)}</small></div>${btn('Edit details','editPatient')}</div>
-  ${role==='Dentist'?`<div class="sheet chart"><div class="tools"><h3>Dental chart</h3>${btn('Record treatment','treat','primary')}</div>
+  ${viewingRole()==='Dentist'?`<div class="sheet chart"><div class="tools"><h3>Dental chart</h3>${btn('Record treatment','treat','primary')}</div>
   ${teeth.map((row,i)=>`<div class="arch ${i?'lower':''}">${row.map(n=>btn(toothIcon(n)+n,'tooth:'+n,(n===tooth?'marked ': '')+(history.some(r=>r.tooth===n)?'treated':''),'Tooth '+n)).join('')}</div>`).join('')}
   <small>${tooth?'Selected tooth '+tooth+' &nbsp; '+btn('Show all','tooth:0','quiet'):'Blue teeth have recorded treatments. Select a tooth to filter history.'}</small></div>
   <h3>Treatment history</h3><div class="sheet">${history.filter(r=>!tooth||r.tooth===tooth).map(r=>`<div class="record"><span>${nice(r.date)}</span><b>Tooth ${r.tooth}</b><div><strong>${esc(r.service)}</strong><small>${esc(r.notes)}</small></div>${data.doctors[r.doctor]}</div>`).join('')||'<p class="empty">No treatments recorded yet.</p>'}</div>`:''}
@@ -216,6 +233,11 @@ document.addEventListener('click',e=>{
   if(mode==='login')return
   const v=data.visits.find(a=>a.id===id)
   switch(action){
+    case 'profile':return profilePanel()
+    case 'changeAccount':if(mode==='cloud')changeAccount();return
+    case 'preview':case 'endPreview':
+      if(mode!=='cloud'||role!=='Dentist')return
+      receptionPreview=action==='preview';tooth=0;$('modal').close();break
     case 'close':return $('modal').close()
     case 'Overview':case 'Patients':case 'Schedule':case 'Clinic':page=action;person='';tooth=0;break
     case 'prev':case 'next':date=day(date,action==='next'?7:-7);break
@@ -229,7 +251,7 @@ document.addEventListener('click',e=>{
     case 'newPatient':return patientForm()
     case 'editPatient':return patientForm(patient(person))
     case 'tooth':tooth=+id===tooth?0:+id;break
-    case 'treat':if(role==='Dentist')treat();return
+    case 'treat':if(viewingRole()==='Dentist')treat();return
     case 'book':return booking()
     case 'slot':return booking(null,+id,+val)
     case 'visit':return visit(v)
@@ -258,4 +280,3 @@ document.addEventListener('keydown',e=>{
   }
 })
 render();startCloud()
-
