@@ -2,8 +2,12 @@
 .env.*
 !.env.example
 .netlify/
+dist/
+firebase-config.json
 node_modules/
 coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+/netlify/functions/public-config.mjs

@@ -6,15 +6,32 @@ A browser-based scheduling and treatment chart demo for one dental clinic. Recep
 
 **Use fictional data only.** This academic prototype offers two separate modes: a local browser demo and a Firebase-backed clinic workspace. The local demo's role switch only illustrates workflows. The cloud workspace uses Firebase Authentication and a server-managed staff role; it is not validated or suitable for real clinical records.
 
+## Project timeline
+
+DentalCare began on **13 October 2026**, the start date in the project charter. The project plan covers the clinic workflow, scope and work breakdown.
+
+| Date | Project record |
+| --- | --- |
+| 13 October 2026 | Project start, as recorded in the course charter (v0.1). |
+| 18 December 2026 | [First repository commit](https://github.com/tarekjundi10/Dental-Clinic-Management-System/commit/e636b5d5732bfeafdabe40128e2d0169fa7b509a), [initial feature merge](https://github.com/tarekjundi10/Dental-Clinic-Management-System/pull/12), test automation and Firebase workspace publication. |
+| 19 December 2026 | [Deployment link update](https://github.com/tarekjundi10/Dental-Clinic-Management-System/commit/a543343) and staff profile improvements. |
+
+The [delivery plan](PLAN.md) describes the work packages and estimates. The [commit log](https://github.com/tarekjundi10/Dental-Clinic-Management-System/commits/main) dates the changes published in this repository.
+
+## Staff profiles
+
+Open **My profile** from the sidebar or **Clinic**. **Switch account** accepts a separate staff login. **Sign out** ends the session. Dentist accounts can preview the receptionist interface without changing their assigned role. Changes in this preview still affect the shared workspace. Use **Explore the demo** for isolated practice with fictional records.
+
 ## Run locally
 
-Run the following from the repository root and visit http://localhost:4173.
+For staff sign-in, create an untracked `.env.local` in the repository root containing `FIREBASE_API_KEY=your_firebase_web_key`. Use Node.js 22 or newer. Run the commands below and visit http://localhost:4173.
 
 ```sh
-python -m http.server 4173 --directory web
+node --env-file=.env.local build.mjs --manual
+python -m http.server 4173 --directory dist
 ```
 
-The application uses HTML, CSS and JavaScript without a build step. Select **Explore the demo** to work offline with fictional records. Select Sign in to use the Firebase workspace when configured; the Firebase browser SDK is loaded from its official CDN.
+For a demo without credentials, serve the web folder directly with `python -m http.server 4173 --directory web`. Select **Explore the demo** to work offline with fictional records. Select Sign in to use the Firebase workspace when configured; the Firebase browser SDK is loaded from its official CDN.
 
 ## Daily workflow
 
@@ -42,7 +59,9 @@ With Node.js 22 or later, run `node --test tests/*.test.js`, `node --check web/a
 
 ## Deployment
 
-Netlify serves the `web` directory without a build step. The Firebase project is `dentalcare-d18da`; the default Firestore database stores shared cloud data. Local demo records are never uploaded automatically. The Firebase web config is intentionally client-side; access is controlled by Authentication and Firestore rules, not by hiding the config. The cloud workspace starts empty.
+For Git deployments, set `FIREBASE_API_KEY` in Netlify for builds and functions. Netlify runs `node build.mjs` and serves `dist`. A function returns only the public Firebase browser key at `/firebase-config.json`. For manual uploads, run the local build above and upload only the contents of `dist`. The generated JSON is public. Never commit it, upload .env files or put server credentials in this variable.
+
+ The Firebase project is `dentalcare-d18da`; the default Firestore database stores shared cloud data. Local demo records are never uploaded automatically. The Firebase web config is intentionally client-side; access is controlled by Authentication and Firestore rules, not by hiding the config. The cloud workspace starts empty.
 
 ### Activate the cloud workspace
 

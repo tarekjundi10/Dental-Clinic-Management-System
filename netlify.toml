@@ -1,5 +1,9 @@
 [build]
-  publish = "web"
+  command = "node build.mjs"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
 
 [[headers]]
   for = "/*"
