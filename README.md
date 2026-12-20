@@ -18,6 +18,18 @@ DentalCare began on **13 October 2026**, the start date in the project charter. 
 
 The [delivery plan](PLAN.md) describes the work packages and estimates. The [commit log](https://github.com/tarekjundi10/Dental-Clinic-Management-System/commits/main) dates the changes published in this repository.
 
+## December 20 release
+
+Use **Explore the demo** with fictional patients. Under **Clinic**, reset the demo before a rehearsal. Use **My profile** to change roles. A real receptionist uses a separate staff account.
+
+- Open **Schedule** and choose Day, Week, Month or List. Drag a booked visit to another slot on the day grid, review the changes and save. Touch and keyboard users can choose Reschedule.
+- Press Ctrl+K or Cmd+K to find a patient. Choose Leyla Aras and open Dental chart as a dentist. The legend filters the chart. Each entry can include a condition and a follow-up date.
+- Select a visit to print a summary. The weekly chart counts active visits. Open slots count remaining 30-minute blocks. Waiting time starts at check-in on the current device.
+- Session activity records changes until you leave the session. It is not an audit trail. Local no-shows release their slot. In the shared clinic, overdue bookings require manual review.
+- Website restrictions must allow the deployed origin. Keep the referrer policy compatible with those restrictions and keep Firestore rules active. Use fictional information only.
+
+[Revised work breakdown and acceptance checks](PLAN.md#revised-work-breakdown) · [Rehearsal and defense](DEFENSE.md)
+
 ## Staff profiles
 
 Open **My profile** from the sidebar or **Clinic**. **Switch account** accepts a separate staff login. **Sign out** ends the session. Dentist accounts can preview the receptionist interface without changing their assigned role. Changes in this preview still affect the shared workspace. Use **Explore the demo** for isolated practice with fictional records.
