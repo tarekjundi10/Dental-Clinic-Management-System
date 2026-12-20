@@ -33,7 +33,7 @@ function saveDemo(message){
   $('modal').close();render();notify(storage?message:'Storage unavailable. Changes last until refresh.')
 }
 const newPatientId=()=> 'P-'+uid().replace(/-/g,'').slice(0,12).toUpperCase()
-function resetNavigation(){receptionPreview=false;date=day();page='Overview';person='';tooth=0;filter=-1;view='Calendar'}
+function resetNavigation(){tab='Overview';events=[];chartFilter='';procedure='';receptionPreview=false;date=day();page='Overview';person='';tooth=0;filter=-1;view='Calendar'}
 function activateDemo(){
   ++revisionSession;mode='demo';cloudUser=null;role='Dentist';cloudVersion=-1
   try{data=JSON.parse(localStorage.getItem(key))||seed();storage=true}catch{data=seed();storage=false}
@@ -79,14 +79,14 @@ async function saveOperation(operation,message,after=()=>{}){
   const session=revisionSession
   busy=true
   try{
-    const change=Operations.plan(data,operation,role)
+    const change=Operations.plan(data,operation,viewingRole())
     if(mode==='cloud'){
       const result=await cloud.commit(operation,role,cloudUser.uid)
       if(session!==revisionSession)return
       if(result.version>=cloudVersion){data=result.data;cloudVersion=result.version}
-      after();$('modal').close();render();notify(message)
+      logChange(operation);after();$('modal').close();render();notify(message)
     }else if(mode==='demo'){
-      data=Operations.apply(data,change);after();saveDemo(message)
+      data=Operations.apply(data,change);after();logChange(operation);saveDemo(message)
     }
   }catch(error){
     if(session!==revisionSession)return
@@ -99,29 +99,30 @@ function render(){
   if(mode==='login'){showLoginScreen();return}
   document.body.classList.remove('login-view')
   $('sidebar').innerHTML=`<div class="brand">${icon('tooth')}DentalCare</div>
-    <nav><small>Workspace</small>${['Overview','Schedule','Patients','Clinic'].map(n=>btn(icon(n)+n,n,page===n?'active':'')).join('')}</nav>
-    <div class="asideBottom"><small>${mode==='cloud'?'Cloud workspace':'Local demo'}</small><p>Fictional patients only</p>
+    <nav><small>Workspace</small>${['Overview','Schedule','Patients','Clinic'].map(n=>btn(icon(n)+'<span>'+n+'</span>',n,page===n?'active':'',n)).join('')}</nav>
+    <div class="asideBottom">${btn(icon('left')+'<span>Collapse menu</span>','compact','fold','Toggle sidebar')}<small>${mode==='cloud'?'Cloud workspace':'Local demo'}</small><p>Fictional patients only</p>
     ${btn(avatar(mode==='cloud'?cloudUser.email||'Staff':role==='Dentist'?data.doctors[0]:'Deniz Aral',0)+`<span>${mode==='cloud'?esc(cloudUser.email||'Staff member'):role==='Dentist'?data.doctors[0]:'Deniz Aral'}<small>${receptionPreview?'Receptionist preview':role}</small></span>`+icon('down'),'profile','account','My profile')}</div>`
-  $('bar').innerHTML=`<h1>${person?"Patient record":page}</h1><div class="row">${btn(icon('search')+'Find patient <kbd>/</kbd>','search','quiet')+btn(icon('plus')+(page==='Patients'&&!person?'Add patient':'New appointment'),page==='Patients'&&!person?'newPatient':'book','primary')}</div>`
+  $('bar').innerHTML=`<h1>${person?"Patient record":page}</h1><div class="row">${btn(icon('tooth'),'profile','mobileProfile','Staff profile')}${btn(icon('search')+'Find patient <kbd>Ctrl K</kbd>','search','quiet')+btn(icon('plus')+(page==='Patients'&&!person?'Add patient':'New appointment'),page==='Patients'&&!person?'newPatient':'book','primary')}</div>`
   $('page').innerHTML=(receptionPreview?'<div class="tools" style="margin-bottom:18px"><b>Receptionist preview</b>'+btn('Return to dentist','endPreview')+'</div>':'')+({Schedule:schedule,Patients:directory,Overview:overview,Clinic:clinic})[page]()
+  tick()
 }
 function schedule(){
   const start=day(date,-((new Date(date+'T12:00').getDay()+6)%7))
-  const visits=visible(), active=visits.filter(v=>v.status!=='Cancelled')
+  const visits=visible().filter(matches), active=visits.filter(v=>v.status!=='Cancelled')
   const cols=data.doctors.map((name,i)=>({name,i})).filter(o=>filter<0||o.i===filter)
-  return `<div class="tools"><div class="row">${btn(icon('left'),'prev','square','Previous week')+btn(icon('right'),'next','square','Next week')}
+  return `<div class="tools"><div class="row">${btn(icon('left'),'prev','square','Previous period')+btn(icon('right'),'next','square','Next period')}
     <label class="month">${nice(date,{month:'long',year:'numeric'})}${icon('down')}<input type="date" aria-label="Jump to date" data-change="date" value="${date}"></label>${btn('Today','today')}</div>
-    <div class="row"><select data-change="doctor" aria-label="Filter dentist">${option(-1,'All dentists',filter)+doctors(filter)}</select>
-    <div class="tabs">${['Calendar','List'].map(n=>btn(icon(n==='List'?'list':'Schedule'),n,n===view?'chosen':'',n)).join('')}</div></div></div>
-    <div class="week">${Array.from({length:7},(_,i)=>{let d=day(start,i);return btn(nice(d,{weekday:'short'})+`<b>${+d.slice(-2)}</b>`,'day:'+d,d===date?'selected':d===day()?'today':'')}).join('')}</div>
+    <div class="row"><select data-change="procedure" aria-label="Filter treatment">${option('','All procedures',procedure)+data.services.map(n=>option(n,n,procedure)).join('')}</select><select data-change="doctor" aria-label="Filter dentist">${option(-1,'All dentists',filter)+doctors(filter)}</select>
+    <div class="tabs">${['Calendar','Week','Month','List'].map(n=>btn(n==='Calendar'?'Day':n,n,n===view?'chosen':'')).join('')}</div></div></div>
+    ${['Month','Week'].includes(view)?period(start):`<div class="week">${Array.from({length:7},(_,i)=>{let d=day(start,i);return btn(nice(d,{weekday:'short'})+`<b>${+d.slice(-2)}</b>`,'day:'+d,d===date?'selected':d===day()?'today':'')}).join('')}</div>
     <div class="subline"><b>${nice(date,{weekday:'long',day:'numeric',month:'long'})}</b><span>${active.length} appointments</span><div class="legend">${['Booked','Arrived','Completed'].map(s=>`<span class="${s}">${s}</span>`).join('')}</div></div>
     ${view==='List'?listing(visits):`<div class="sheet" style="--n:${cols.length}"><div class="heads"><span>${icon('time')}</span>${cols.map(({name,i})=>`<div>${avatar(name,i)}<div>${name}<small>${['General dentistry','Restorative dentistry','Orthodontics'][i]}</small></div></div>`).join('')}</div>
     <div class="grid"><div class="times">${Array.from({length:10},(_,i)=>`<span>${clock(480+60*i)}</span>`).join('')}</div>
-    ${cols.map(({i})=>`<div class="column">${Array.from({length:20},(_,k)=>btn('+ Book','slot:'+i+':'+(480+30*k),'slot','Book '+clock(480+30*k)+' with '+data.doctors[i])).join('')}
-    ${active.filter(v=>v.doctor===i).map(v=>`<button class="visit c${i} ${v.status}" style="top:${(v.start-480)*1.6+3}px;height:${v.duration*1.6-6}px" data-do="visit:${v.id}"><b>${esc(patient(v.patient).name)}</b> <span>${clock(v.start)}–${clock(v.start+v.duration)}</span>${v.duration>=45?'<small>'+esc(v.service)+'</small>':''}</button>`).join('')}</div>`).join('')}</div></div>`}`
+    ${cols.map(({i})=>`<div class="column" data-doctor="${i}">${nowLine()}${Array.from({length:20},(_,k)=>btn('+ Book','slot:'+i+':'+(480+30*k),'slot','Book '+clock(480+30*k)+' with '+data.doctors[i])).join('')}
+    ${active.filter(v=>v.doctor===i).map(v=>`<button draggable="${v.status==='Booked'}" class="visit c${i} ${v.status}" style="top:${(v.start-480)*1.6+3}px;height:${v.duration*1.6-6}px" data-do="visit:${v.id}"><b>${esc(patient(v.patient).name)}</b> <span>${clock(v.start)}–${clock(v.start+v.duration)}</span>${v.duration>=45?'<small>'+esc(v.service)+'</small>':''}</button>`).join('')}</div>`).join('')}</div></div>`}`}`
 }
 function listing(visits){
-  return `<div class="sheet">${visits.map(v=>btn(`<b>${clock(v.start)}</b><strong>${esc(patient(v.patient).name)}<small>${esc(v.service)} · ${v.duration} min</small></strong><span>${esc(v.service)}</span><span>${data.doctors[v.doctor]}</span><em class="${v.status}">${v.status}</em>`+icon('right'),'visit:'+v.id,'line')).join('')||'<p class="empty">No visits on this date.</p>'}</div>`
+  return `<div class="sheet">${visits.map(v=>btn(`<b>${clock(v.start)}</b><strong>${esc(patient(v.patient).name)}<small>${esc(v.service)} · ${v.duration} min</small></strong><span>${esc(v.service)}</span><span>${data.doctors[v.doctor]}</span><em class="${v.status}">${statusOf(v)}</em>`+icon('right'),'visit:'+v.id,'line')).join('')||'<p class="empty">No visits on this date.</p>'}</div>`
 }
 function toothIcon(n){
   const type=n%10
@@ -136,14 +137,14 @@ function overview(){
   const load=data.doctors.map((name,i)=>{
     const visits=list.filter(v=>v.doctor===i)
     const minutes=visits.reduce((sum,v)=>sum+v.duration,0)
-    const free=Array.from({length:20},(_,k)=>480+k*30).find(m=>!visits.some(v=>v.start<m+30&&m<v.start+v.duration))
-    return `<article><div class="row">${avatar(name,i)}<div><b>${name}</b><small>${visits.length} visits · ${Math.round(minutes/6)}% booked</small></div></div><div class="meter"><i style="width:${minutes/6}%"></i></div>${free===undefined?'<small>Fully booked</small>':btn('First open slot · '+clock(free)+icon('right'),'free:'+i+':'+free,'free')}</article>`
+    const free=Array.from({length:20},(_,k)=>480+k*30).find(m=>m>=minutesNow()&&!visits.some(v=>v.start<m+30&&m<v.start+v.duration))
+    return `<article><div class="row">${avatar(name,i)}<div><b>${name}</b><small>${visits.length} visits · ${Math.round(minutes/6)}% booked</small></div></div><div class="meter"><i style="width:${minutes/6}%"></i></div>${free===undefined?'<small>No slots left today</small>':btn('First open slot · '+clock(free)+icon('right'),'free:'+i+':'+free,'free')}</article>`
   }).join('')
   return `<div class="today"><div><small>${nice(day(),{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</small><h2>Today at the clinic</h2></div>${btn(icon('Schedule')+'View schedule','todayPlan')}</div>
-  <div class="dashboard"><div><section class="summary"><div><small>Appointments</small><strong>${list.length}</strong></div>${[['Booked',booked],['Arrived',arrived],['Completed',done]].map(([s,n])=>`<div><small class="${s}">${s}</small><strong>${n}</strong></div>`).join('')}</section>
-  <div class="today"><h3>Day list</h3><small>08:00 – 18:00</small></div>${listing(list)}</div>
-  <div class="rail"><div class="waiting"><div class="row">${icon('time')} Waiting room <b>${arrived}</b></div>${queue.map(v=>btn(esc(patient(v.patient).name)+' · '+clock(v.start)+icon('right'),'visit:'+v.id)).join('')||'<p>No patients waiting</p>'}</div>
-  <h3>Dentist availability</h3><div class="sheet">${load}</div>${btn(icon('plus')+'Register patient','newPatient','register')}</div></div>`
+  <div class="dashboard"><div><section class="summary">${[['Appointments',list.length],['Waiting',arrived],['Completed',done],['Open slots',openSlots()],['Cancelled',numberToday('Cancelled')],[mode==='demo'?'No-shows':'Overdue',missedToday()]].map(([s,n])=>`<div><small>${s}</small><strong>${n}</strong></div>`).join('')}</section>${trend()}
+  <div class="today"><h3>Today’s appointments</h3><small>08:00 – 18:00</small></div>${listing(list)}</div>
+  <div class="rail"><div class="waiting"><div class="row">${icon('time')} Waiting room <b>${arrived}</b></div>${queue.map(v=>btn(esc(patient(v.patient).name)+' · '+waitTime(v)+icon('right'),'visit:'+v.id)).join('')||'<p>No patients waiting</p>'}</div>
+  <h3>Dentist availability</h3><div class="sheet">${load}</div>${btn(icon('plus')+'Register patient','newPatient','register')}${activity()}</div></div>`
 }
 function profilePanel(){
   const identity=mode==='cloud'?cloudUser.email||'Staff member':role==='Dentist'?data.doctors[0]:'Deniz Aral'
@@ -171,13 +172,13 @@ const searchBar=()=>`<label class="search">${icon('search')}<input id="query" pl
 function directory(){
   if(!person)return searchBar()
   const p=patient(person);if(!p){person='';return searchBar()}
-  const history=data.records.filter(r=>r.patient===person).sort((a,b)=>b.date.localeCompare(a.date))
-  return `${btn(icon('left')+'All patients','Patients','quiet')}<div class="profile">${avatar(p.name,1)}<div><h2>${esc(p.name)}</h2><small>${p.id} &nbsp; / &nbsp; ${nice(p.dob)} &nbsp; / &nbsp; ${esc(p.phone)}</small></div>${btn('Edit details','editPatient')}</div>
-  ${viewingRole()==='Dentist'?`<div class="sheet chart"><div class="tools"><h3>Dental chart</h3>${btn('Record treatment','treat','primary')}</div>
-  ${teeth.map((row,i)=>`<div class="arch ${i?'lower':''}">${row.map(n=>btn(toothIcon(n)+n,'tooth:'+n,(n===tooth?'marked ': '')+(history.some(r=>r.tooth===n)?'treated':''),'Tooth '+n)).join('')}</div>`).join('')}
-  <small>${tooth?'Selected tooth '+tooth+' &nbsp; '+btn('Show all','tooth:0','quiet'):'Blue teeth have recorded treatments. Select a tooth to filter history.'}</small></div>
-  <h3>Treatment history</h3><div class="sheet">${history.filter(r=>!tooth||r.tooth===tooth).map(r=>`<div class="record"><span>${nice(r.date)}</span><b>Tooth ${r.tooth}</b><div><strong>${esc(r.service)}</strong><small>${esc(r.notes)}</small></div>${data.doctors[r.doctor]}</div>`).join('')||'<p class="empty">No treatments recorded yet.</p>'}</div>`:''}
-  <h3>Appointments</h3>${data.visits.filter(v=>v.patient===person).sort((a,b)=>b.date.localeCompare(a.date)).map(v=>`<h4>${nice(v.date)}</h4>${listing([v])}`).join('')||'<p>No appointments yet.</p>'}`
+  const history=(viewingRole()==='Dentist'?data.records:[]).filter(r=>r.patient===person).sort((a,b)=>b.date.localeCompare(a.date))
+  return `${btn(icon('left')+'All patients','Patients','quiet')}<div class="profile">${avatar(p.name,1)}<div><h2>${esc(p.name)}</h2><small>${p.id} &nbsp; / &nbsp; ${nice(p.dob)} &nbsp; / &nbsp; ${esc(p.phone)}</small></div>${btn('Edit details','editPatient')}</div>${patientTabs(p,history)}`
+
+
+
+
+
 }
 function modal(title,content,label='',onSave){
   const dialog=$('modal')
@@ -198,28 +199,36 @@ const service=s=>select('Procedure','service',data.services.map(x=>option(x,x,s)
 function patientForm(p){
   modal(p?'Edit patient':'Add patient',field('Full name','name',p?.name,'text','maxlength="65"')+field('Phone','phone',p?.phone,'tel','maxlength="24"')+field('Date of birth','dob',p?.dob,'date',`max="${day()}"`),'Save patient',f=>{
     f.name=f.name.trim();f.id=p?.id||newPatientId()
-    return saveOperation({type:'patient',item:f,expected:p?{...p}:null},'Patient saved',()=>{person=f.id;tooth=0;page='Patients'})
+    return saveOperation({type:'patient',item:f,expected:p?{...p}:null},'Patient saved',()=>{tab='Overview';person=f.id;tooth=0;page='Patients'})
   })
 }
-function booking(v,doc,start){
+function booking(v,doc,start,moving=false){
   const d=v?.date||(page==='Schedule'?date:day())
   modal(v?'Edit appointment':'New appointment',
     select('Patient','patient',option('','Select a patient','')+data.patients.map(p=>option(p.id,p.name+' · '+p.id,v?.patient||person)).join(''))+
     select('Dentist','doctor',doctors(v?.doctor??doc??Math.max(0,filter)))+service(v?.service)+
-    field('Date','date',d,'date')+`<div class="pair">${field('Start time','start',clock(v?.start??start??540),'time','step="900"')+select('Duration','duration',[30,45,60,75,90].map(n=>option(n,n+' min',v?.duration||(start!=null?30:60))).join(''))}</div>`,
+    field('Date','date',d,'date')+`<div class="pair">${field('Start time','start',clock(start??v?.start??540),'time','step="900"')+select('Duration','duration',[30,45,60,75,90].map(n=>option(n,n+' min',v?.duration||(start!=null?30:60))).join(''))}</div><section id="suggestions" aria-live="polite"></section>`,
     v?'Save changes':'Book appointment',f=>{
       const [h,m]=f.start.split(':').map(Number)
       const item={...f,start:h*60+m,duration:+f.duration,doctor:+f.doctor,id:v?.id||uid(),status:v?.status||'Booked'}
-      return saveOperation({type:'appointment',item,expected:v?{...v}:null},v?'Appointment updated':'Appointment booked',()=>{date=f.date;filter=-1;page='Schedule';person=''})
+      return saveOperation({type:'appointment',item,expected:v?{...v}:null},v?'Appointment updated':'Appointment booked',()=>{date=f.date;procedure='';view='Calendar';filter=-1;page='Schedule';person=''})
     })
+    const form=$('modal').querySelector('form')
+    if(moving)form.elements.doctor.value=doc
+    form.oninput=()=>suggest(form,v)
+    suggest(form,v)
 }
 function visit(v){
-  modal(esc(patient(v.patient).name),`<p>${nice(v.date)}, ${clock(v.start)}–${clock(v.start+v.duration)}</p><h3>${esc(v.service)} with ${data.doctors[v.doctor]}</h3><p>${v.status}</p><div class="row wrap">${btn('Patient record','patient:'+v.patient)}${['Booked','Arrived'].includes(v.status)?btn('Reschedule','edit:'+v.id)+btn('Cancel visit','cancel:'+v.id,'danger')+btn(v.status==='Booked'?'Check in':'Complete visit','advance:'+v.id,'primary'):''}</div>`)
+  modal(esc(patient(v.patient).name),`<p>${nice(v.date)}, ${clock(v.start)}–${clock(v.start+v.duration)}</p><h3>${esc(v.service)} with ${data.doctors[v.doctor]}</h3><p>${esc(statusOf(v))}</p>${btn('Print summary','print','quiet')}${v.status==='Booked'&&past(v)&&mode==='demo'?btn('Mark no-show','missed:'+v.id,'danger'):''}<div class="row wrap">${btn('Patient record','patient:'+v.patient)}${['Booked','Arrived'].includes(v.status)?btn('Reschedule','edit:'+v.id)+btn('Cancel visit','cancel:'+v.id,'danger')+btn(v.status==='Booked'?'Check in':'Complete visit','advance:'+v.id,'primary'):''}</div>`)
 }
 function treat(){
   modal('Record treatment',select('Tooth','tooth',option('','Select a tooth','')+teeth.flat().map(t=>option(t,t,tooth)).join(''))+service()+
-    select('Dentist','doctor',doctors(0))+field('Treatment date','date',day(),'date',`max="${day()}"`)+'<label>Notes<textarea name="notes" maxlength="500"></textarea></label>','Save treatment',f=>{
-      return saveOperation({type:'treatment',item:{...f,id:uid(),tooth:+f.tooth,patient:person,doctor:+f.doctor}},'Treatment saved',()=>{tooth=+f.tooth})
+    select('Dentist','doctor',doctors(0))+field('Treatment date','date',day(),'date',`max="${day()}"`)+select('Tooth condition','condition',conditions.map(c=>option(c,c,'Completed')).join(''))+'<label>Follow-up date (optional)<input type="date" name="follow" min="'+day()+'"></label><label>Notes<textarea name="notes" maxlength="435"></textarea></label>','Save treatment',f=>{
+      const {condition,follow}=f
+      if(follow&&follow<f.date)return 'Follow-up must be on or after the treatment date.'
+      delete f.condition;delete f.follow
+      f.notes='['+condition+(follow?' / '+follow:'')+'] '+f.notes
+      return saveOperation({type:'treatment',item:{...f,id:uid(),tooth:+f.tooth,patient:person,doctor:+f.doctor}},'Treatment saved',()=>{tab='Dental chart';chartFilter='';tooth=+f.tooth})
     })
 }
 document.addEventListener('click',e=>{
@@ -233,20 +242,30 @@ document.addEventListener('click',e=>{
   if(mode==='login')return
   const v=data.visits.find(a=>a.id===id)
   switch(action){
+    case 'compact':document.body.classList.toggle('compact');return
+    case 'pane':tab=id;tooth=0;chartFilter='';break
+    case 'condition':chartFilter=chartFilter===id?'':id;break
+    case 'pick':{
+      const input=$('modal').querySelector('[name=start]')
+      input.value=clock(+id);input.dispatchEvent(new Event('input',{bubbles:true}));$('error').textContent='';return
+    }
+    case 'print':return window.print()
+    case 'missed':if(mode==='demo'&&v&&past(v)&&v.status==='Booked')return saveOperation({type:'appointment',item:{...v,status:'Cancelled'},expected:v},'No-show recorded',()=>{data.missed=[...(data.missed||[]),id]});return
+    case 'jump':page='Schedule';date=id;filter=-1;procedure='';view='Calendar';break
     case 'profile':return profilePanel()
     case 'changeAccount':if(mode==='cloud')changeAccount();return
     case 'preview':case 'endPreview':
       if(mode!=='cloud'||role!=='Dentist')return
-      receptionPreview=action==='preview';tooth=0;$('modal').close();break
+      receptionPreview=action==='preview';tab='Overview';tooth=0;$('modal').close();break
     case 'close':return $('modal').close()
     case 'Overview':case 'Patients':case 'Schedule':case 'Clinic':page=action;person='';tooth=0;break
-    case 'prev':case 'next':date=day(date,action==='next'?7:-7);break
-    case 'todayPlan':page='Schedule';filter=-1;date=day();break
+    case 'prev':case 'next':date=shiftDate(date,view,action==='next'?1:-1);break
+    case 'todayPlan':page='Schedule';filter=-1;procedure='';view='Calendar';date=day();break
     case 'free':date=day();filter=-1;render();return booking(null,+id,+val)
     case 'today':date=day();break
-    case 'day':date=id;break
-    case 'List':case 'Calendar':view=action;break
-    case 'patient':$('modal').close();person=id;page='Patients';tooth=0;break
+    case 'day':date=id;if(['Week','Month'].includes(view))view='Calendar';break
+    case 'Week':case 'Month':case 'List':case 'Calendar':view=action;break
+    case 'patient':$('modal').close();tab='Overview';chartFilter='';person=id;page='Patients';tooth=0;break
     case 'search':page='Patients';person='';render();$('query').focus();return
     case 'newPatient':return patientForm()
     case 'editPatient':return patientForm(patient(person))
@@ -258,25 +277,130 @@ document.addEventListener('click',e=>{
     case 'edit':return booking(v)
     case 'advance':if(v){const status=v.status==='Booked'?'Arrived':'Completed';return saveOperation({type:'appointment',item:{...v,status},expected:{...v}},'Visit marked '+status.toLowerCase()).then(error=>{if(error)notify(error)})}return
     case 'cancel':return modal('Cancel this appointment?',`<p>${esc(patient(v.patient).name)}, ${nice(v.date)} at ${clock(v.start)}. This will free the slot.</p>`,'Cancel appointment',()=>saveOperation({type:'appointment',item:{...v,status:'Cancelled'},expected:{...v}},'Appointment cancelled'))
-    case 'reset':if(mode==='demo')return modal('Reset demo data?','<p>This replaces your demo edits in this browser with the original fictional records.</p>','Reset demo',()=>{data=seed();resetNavigation();role='Dentist';saveDemo('Demo reset')});return
+    case 'reset':if(mode==='demo')return modal('Reset demo data?','<p>This replaces your demo edits in this browser with the original fictional records.</p>','Reset demo',()=>{events=[];data=seed();resetNavigation();role='Dentist';saveDemo('Demo reset')});return
     case 'role':if(mode==='demo')return modal('Switch demo role','<p>Receptionists manage bookings and registration. Dentists also see charts and treatment history.</p><div class="row">'+['Dentist','Receptionist'].map(r=>btn(r,'switch:'+r,role===r?'primary':'')).join('')+'</div>');return
-    case 'switch':if(mode==='demo'&&['Dentist','Receptionist'].includes(id)){role=id;$('modal').close()}break
+    case 'switch':if(mode==='demo'&&['Dentist','Receptionist'].includes(id)){tab='Overview';tooth=0;role=id;$('modal').close()}break
   }
   render()
 })
 document.addEventListener('input',e=>{if(e.target.id==='query')$('results').innerHTML=results(e.target.value.trim())})
 document.addEventListener('change',e=>{
   const name=e.target.dataset.change
-  if(name==='doctor')filter=+e.target.value
+  if(name==='procedure')procedure=e.target.value;else if(name==='doctor')filter=+e.target.value
   else if(name==='date'&&e.target.value)date=e.target.value
   else return
   render()
 })
 window.addEventListener('storage',e=>{if(mode==='demo'&&e.key===key&&e.newValue){data=JSON.parse(e.newValue);$('modal').close();person='';render();notify('Updated in another tab. Please check the latest records.')}})
 document.addEventListener('keydown',e=>{
-  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&mode!=='login'&&!$('modal').open&&!e.target.closest('input,select,textarea')){
+  if(((e.key==='/'&&!e.ctrlKey&&!e.metaKey)||(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)))&&mode!=='login'&&!$('modal').open&&!e.target.closest('input,select,textarea')){
     e.preventDefault()
     document.querySelector('[data-do="search"]').click()
   }
 })
+let tab='Overview',chartFilter='',procedure='',events=[]
+const {available,shiftDate}=Clinic
+const minutesNow=()=>new Date().getHours()*60+new Date().getMinutes()
+const past=v=>v.date<day()||v.date===day()&&v.start+v.duration<=minutesNow()
+const matches=v=>(filter<0||v.doctor===filter)&&(!procedure||v.service===procedure)
+const statusOf=v=>data.missed?.includes(v.id)?'No-show':v.status
+const numberToday=status=>data.visits.filter(v=>v.date===day()&&statusOf(v)===status).length
+const missedToday=()=>mode==='demo'?numberToday('No-show'):data.visits.filter(v=>v.date===day()&&past(v)&&v.status==='Booked').length
+const openSlots=()=>data.doctors.reduce((n,_,doctor)=>n+available({date:day(),doctor,duration:30},data.visits,minutesNow(),30).length,0)
+function suggest(form,v){
+  const f=Object.fromEntries(new FormData(form))
+  if(!f.start||!f.date||!f.patient){$('suggestions').innerHTML='';return}
+  const [h,m]=f.start.split(':').map(Number)
+  const candidate={...f,id:v?.id,doctor:+f.doctor,duration:+f.duration,start:h*60+m}
+  const reason=conflict(candidate,data.visits)
+  const later=available(candidate,data.visits,candidate.start+15).slice(0,3)
+  $('suggestions').innerHTML=reason?`<div class="clash"><b>${reason}</b><p>${later.length?'Next available times':'Try another day or an earlier time.'}</p>${later.map(t=>btn(clock(t),'pick:'+t)).join('')}</div>`:'<p class="ok">This time is available.</p>'
+}
+function period(monday){
+  const start=view==='Month'?date.slice(0,8)+'01':monday
+  const first=day(start,-((new Date(start+'T12:00').getDay()+6)%7))
+  const week=view==='Week'
+  return '<div class="calendarWrap"><div class="period '+view+'">'+Array.from({length:week?7:42},(_,i)=>{
+    const d=day(first,i)
+    const list=data.visits.filter(v=>matches(v)&&v.date===d&&v.status!=='Cancelled').sort((a,b)=>a.start-b.start)
+    return `<section class="${d===day()?'current':week||d.slice(0,7)===start.slice(0,7)?'':'outside'}">${btn(nice(d,{day:'numeric',weekday:'short'}),'day:'+d)}<small>${list.length} visits</small>${list.slice(0,week?list.length:2).map(v=>btn(clock(v.start)+' '+esc(patient(v.patient).name),'visit:'+v.id,'entry '+v.status)).join('')}${!week&&list.length>2?btn('+'+(list.length-2)+' more','day:'+d):''}</section>`
+  }).join('')+'</div></div>'
+}
+const nowLine=()=>date===day()?'<i class="now"></i>':''
+let dragged=null
+document.addEventListener('dragstart',e=>{
+  const target=e.target.closest('.visit[draggable=true]')
+  if(target){dragged=data.visits.find(v=>v.id===target.dataset.do.split(':')[1]);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','appointment')}
+})
+document.addEventListener('dragend',()=>{dragged=null})
+document.addEventListener('dragover',e=>{if(dragged&&e.target.closest('.column'))e.preventDefault()})
+document.addEventListener('drop',e=>{
+  const col=e.target.closest('.column')
+  if(!col||!dragged)return
+  e.preventDefault()
+  const start=480+15*Math.floor((e.clientY-col.getBoundingClientRect().top)/24)
+  booking(dragged,+col.dataset.doctor,start,true);dragged=null
+})
+function logChange({type,expected,item:v}){
+  const label=data.missed?.includes(v.id)?'No-show':type==='patient'?(expected?'Updated details':'Registered'):type==='treatment'?'Recorded treatment':
+    expected&&expected.status===v.status?'Moved '+nice(expected.date)+' '+clock(expected.start)+' to '+nice(v.date)+' '+clock(v.start):v.status+' '+clock(v.start)
+  events.unshift({id:v.patient||v.id,type,label,at:Date.now(),visit:v.id})
+}
+function activity(id){
+  const latest=events.filter(e=>(!id||e.id===id)&&(e.type!=='treatment'||viewingRole()==='Dentist')).slice(0,id?30:4)
+  return '<h3>Session activity</h3><div class="sheet log">'+(latest.map(e=>`<p><b>${esc(patient(e.id)?.name)}</b><small>${esc(e.label)} · ${new Date(e.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small></p>`).join('')||'<p>Changes you make here will appear during this session.</p>')+'</div>'
+}
+function waitTime(v){
+  const event=events.find(e=>e.visit===v.id&&e.label.startsWith('Arrived'))
+  return event?`<span data-arrival="${event.at}">0 min</span>`:'Booked '+clock(v.start)
+}
+function trend(){
+  const start=day(day(),-((new Date().getDay()+6)%7))
+  const days=Array.from({length:7},(_,i)=>day(start,i))
+  const counts=days.map(d=>data.visits.filter(v=>v.date===d&&v.status!=='Cancelled').length)
+  const next=data.visits.filter(v=>v.date===day()&&v.status==='Booked'&&v.start>=minutesNow()).sort((a,b)=>a.start-b.start)[0]
+  return `<section class="sheet trend"><div class="tools"><b>Visits this week</b><small>${counts.reduce((a,b)=>a+b,0)} appointments</small></div><div class="bars">${days.map((d,i)=>btn(`<strong>${counts[i]}</strong><i style="height:${2+58*counts[i]/Math.max(1,...counts)}px"></i>${nice(d,{weekday:'short'})}`,'jump:'+d,d===day()?'focusDay':'')).join('')}</div></section>${next?btn(icon('time')+'Up next at '+clock(next.start)+' · '+esc(patient(next.patient).name)+' · '+esc(next.service),'visit:'+next.id,'reminder'):''}`
+}
+function tick(){
+  const m=minutesNow()
+  document.querySelectorAll('.now').forEach(el=>{el.hidden=m<480||m>=1080;el.style.top=((m-480)*1.6)+'px'})
+  document.querySelectorAll('[data-arrival]').forEach(el=>el.textContent=Math.floor((Date.now()-Number(el.dataset.arrival))/60000)+' min')
+}
+setInterval(tick,15000)
+const conditions=['Healthy','Requires treatment','Filling','Planned','Completed','Missing']
+function detail(r){
+  const m=r.notes.match(/^\[([A-Za-z ]+)(?: \/ (\d{4}-\d\d-\d\d))?\] /)
+  return m&&conditions.includes(m[1])?{condition:m[1],follow:m[2],notes:r.notes.slice(m[0].length)}:{condition:r.service==='Filling'?'Filling':'Completed',notes:r.notes}
+}
+function patientTabs(p,history){
+  const dentist=viewingRole()==='Dentist'
+  const tabs=['Overview','Appointments',...(dentist?['Dental chart','Treatment history','Clinical notes']:[]),'Activity']
+  if(!tabs.includes(tab))tab='Overview'
+  const visits=data.visits.filter(v=>v.patient===p.id).sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)
+  const upcoming=visits.filter(v=>!past(v)&&['Booked','Arrived'].includes(v.status))
+  let out='<div class="ptabs">'+tabs.map(t=>btn(t,'pane:'+t,t===tab?'on':'')).join('')+'</div>'
+  const agenda=list=>list.map(v=>`<h4>${nice(v.date)}</h4>${listing([v])}`).join('')||'<p class="empty">No visits here yet.</p>'
+  if(tab==='Overview')return out+'<h3>Upcoming visits</h3>'+agenda(upcoming)+activity(p.id)
+  if(tab==='Appointments')return out+agenda(visits.slice().reverse())
+  if(tab==='Activity')return out+activity(p.id)
+  if(!dentist)return out
+  out+='<div class="tools"><h3>'+esc(tab)+'</h3>'+btn('Record treatment','treat','primary')+'</div>'
+  if(tab==='Dental chart'){
+    out+='<div class="sheet chart"><div class="key">'+['Uncharted',...conditions].map((c,i)=>btn(esc(c),'condition:'+c,'cond t'+i+(chartFilter===c?' active':''))).join('')+'</div><div class="arches">'
+    out+=teeth.map((row,i)=>`<small>${i?'Lower':'Upper'} jaw</small><div class="arch ${i?'lower':''}">${row.map(n=>{
+      const r=history.find(r=>r.tooth===n),c=r?detail(r).condition:'Uncharted'
+      return btn(toothIcon(n)+n,'tooth:'+n,'t'+(conditions.indexOf(c)+1)+(n===tooth?' marked':'')+(chartFilter&&chartFilter!==c?' dim':''),'Tooth '+n+' · '+c)
+    }).join('')}</div>`).join('')+'</div></div>'
+    out+='<h3>'+(tooth?'Tooth '+tooth+' '+btn('Show all','tooth:0','quiet'):'Treatment history')+'</h3>'
+  }
+  if(tab==='Clinical notes')return out+'<div class="sheet log">'+(history.map(r=>{
+    const d=detail(r)
+    return `<p><b>${nice(r.date)} · Tooth ${r.tooth}</b><small>${esc(data.doctors[r.doctor])}${d.follow?' · Review '+nice(d.follow):''}</small>${esc(d.notes||'No note recorded.')}</p>`
+  }).join('')||'<p>No clinical notes yet.</p>')+'</div>'
+  return out+'<div class="sheet">'+(history.filter(r=>!tooth||r.tooth===tooth).map(r=>{
+    const d=detail(r)
+    return `<div class="record"><span>${nice(r.date)}</span><b>Tooth ${r.tooth}</b><div><strong>${esc(r.service)}${d.condition===r.service?'':' · '+esc(d.condition)}</strong><small>${esc(d.notes)}${d.follow?' / Follow-up '+nice(d.follow):''}</small></div>${esc(data.doctors[r.doctor])}</div>`
+  }).join('')||'<p class="empty">No entries yet.</p>')+'</div>'
+}
+
 render();startCloud()

@@ -105,3 +105,95 @@ aside{padding:0;height:0;border:none}.brand,.asideBottom{display:none}nav{positi
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+
+/* DentalCare clinic workspace */
+body{--blue:#2454e6;--line:#dfe6f3;background:#f5f7fb;color:#132c52;font-family:Inter,"Segoe UI",sans-serif}
+body:not(.login-view) main{background:#f5f7fb}
+body:not(.login-view) header{background:white;border-bottom:1px solid var(--line)}
+button,select,input{transition:background .16s,color .16s,box-shadow .16s,transform .16s}
+button:focus-visible{outline:3px solid #729bff;outline-offset:2px}
+button.primary{background:#2454e6;box-shadow:0 3px 6px #1c4fc61a}
+button.primary:hover{background:#173caf}
+.sheet,.summary,.waiting{border-radius:15px;border:1px solid var(--line);box-shadow:0 4px 12px #10244804}
+.mobileProfile,.fold{display:none}
+@media(min-width:761px){
+aside#sidebar{background:#102448;color:white;border:none}
+#sidebar .brand,#sidebar .account,#sidebar .account span,#sidebar nav button.active{color:white}
+#sidebar .brand svg{background:#3663ef;color:white}
+#sidebar small,#sidebar p,#sidebar .account small{color:#a9bcdd}
+#sidebar .account{border-color:#304770}
+#sidebar nav button,#sidebar .fold{background:none;border:none;color:#c8d6f0}
+#sidebar nav button:hover,#sidebar .account:hover,#sidebar .fold:hover{background:#223c68}
+#sidebar nav button.active{background:#2959e6}
+}
+@media(min-width:941px){
+.fold{display:flex;margin-bottom:24px;width:100%;justify-content:flex-start}
+.compact aside#sidebar{width:80px;padding-inline:12px}
+.compact:not(.login-view) main{margin-left:80px}
+.compact #sidebar :is(nav span,small,p,.fold span,.account>span:not(.avatar),.account svg){display:none}
+.compact .brand{font-size:0;padding:0;justify-content:center;gap:0}
+.compact #sidebar button{justify-content:center;padding-inline:0}
+.compact .fold svg{transform:rotate(180deg)}
+}
+#page .summary{grid-template-columns:repeat(6,1fr);background:#fff;color:#102448;padding:20px 0}
+#page .summary>div{padding:0 9px;text-align:center;border-color:#e1e8f4}
+#page .summary small{font-size:12px;color:#506580;white-space:normal}
+#page .summary strong{font-size:29px;letter-spacing:-1px}
+#page .summary>div:nth-child(2) strong{color:#bf6606}
+#page .summary>div:nth-child(3) strong{color:#11734c}
+#page .summary>div:nth-child(4) strong{color:var(--blue)}
+#page .summary small:before{display:none}
+.trend{padding:18px 22px;margin:16px 0;background:white}
+.bars{display:flex;gap:5px;align-items:end;margin-top:12px}
+.bars button{flex:1;flex-direction:column;border:0;background:none;color:#536789;font-size:12px;padding:4px}
+.bars i{width:60%;border-radius:5px 5px 1px 1px;background:#ccddff;min-width:8px}
+.bars .focusDay i,.bars button:hover i{background:#2454e6}
+.bars .focusDay{color:var(--blue)}
+.reminder{font-size:14px;color:#1a48bc;background:#e6efff;border:0;padding:13px;width:100%;justify-content:start;text-align:left}
+.log p{padding:12px 18px;margin:0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.log small{display:block}
+.now{position:absolute;height:2px;background:#d33e51;left:0;right:0;z-index:1;pointer-events:none}
+.visit[draggable=true]{cursor:grab}
+.visit.Arrived,.entry.Arrived{background:#fff0cf;color:#8b5100;border-color:#edaa27}
+.visit.Completed,.entry.Completed{background:#e2f5e9;color:#126743;border-color:#4eab7f}
+.visit.Booked{background:#e7eeff;color:#214799;border-color:#4874ea}
+#page>.tools,.tools>.row{flex-wrap:wrap}
+.tools select{width:auto;max-width:100%}
+.calendarWrap,.arches,.ptabs{overflow-x:auto}
+.period{display:grid;grid-template-columns:repeat(7,minmax(110px,1fr));min-width:770px;margin-top:18px;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.period section{padding:8px 5px;min-height:115px;border:1px solid #edf0f7}
+.period button{font-size:12px;border:0;padding:4px 6px;display:block;width:100%;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:transparent}
+.period .entry{background:#edf3ff;margin-top:4px;border-left:2px solid #3866d2;border-radius:4px}
+.period .entry.Completed{background:#e1f5ea;border-color:#189964}
+.period .entry.Arrived{background:#ffefca;border-color:#eca331}
+.period small{display:block;padding:0 6px;font-size:11px}
+.period .current{background:#eff5ff}
+.period .outside{background:#f7f8fc;color:#7487a0}
+.period button:hover,.period .current>button:first-child{background:var(--blue);color:white}
+.clash{background:#fff5e4;color:#79460f;font-size:14px;padding:14px;border-radius:10px}
+.clash p{margin:8px 0}
+.clash button{margin:3px;font-size:14px}
+.ok{color:#127344}
+.ptabs{display:flex;gap:18px;border-bottom:1px solid #d7e1ef;margin:12px 0 24px}
+.ptabs button{border:none;background:none;border-radius:0;border-bottom:3px solid transparent;color:#62708a;white-space:nowrap;padding:13px 4px}
+.ptabs .on{border-color:var(--blue);color:#1443cc}
+.chart{margin-top:16px}
+.key{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.key button{font-size:12px;padding:5px 8px;border:1px solid transparent}
+.key .active{border-color:var(--blue)}
+.cond:before{content:"";width:11px;height:11px;border-radius:50%;background:var(--condition);border:1px solid #a0aec7}
+.t0{--condition:#e7eef8}.t1{--condition:white}.t2{--condition:#fa8181}.t3{--condition:#669cff}.t4{--condition:#ffce57}.t5{--condition:#69d4a3}.t6{--condition:#828796}
+.arch{min-width:625px;margin:10px 0 18px}
+.chart .arch button svg{fill:var(--condition);stroke:#375170;height:48px}
+.arch .dim{opacity:.32}
+.arch button:hover{transform:translateY(-3px)}
+.arch button:nth-child(8){margin-right:12px}
+.chart .arch button.marked{background:#d5e5ff;border-color:var(--blue);color:#183883}
+.record small{overflow-wrap:anywhere}
+dialog[open]{animation:enter .18s ease-out}
+dialog:has(input[name=date],textarea,input[name=dob]){margin:0 0 0 auto;max-height:100dvh;height:100dvh;border-radius:16px 0 0 16px;padding:30px}
+@keyframes enter{from{transform:translateX(15px);opacity:.5}}
+@media(max-width:1180px){#page .summary{grid-template-columns:repeat(3,1fr);row-gap:16px}}
+@media(max-width:760px){.mobileProfile{display:flex;padding:7px}header h1{font-size:16px}header .row{gap:6px}.bars{gap:0}.trend{padding:15px 10px}.bars button{padding:3px}.tools>.row{gap:6px}.tabs button{padding:6px 9px}dialog:has(input[name=date],textarea,input[name=dob]){padding:18px;width:100%;max-width:100%;border-radius:0}.reminder{white-space:normal}.ptabs{gap:10px}#page .summary strong{font-size:23px}.dashboard>*{min-width:0}}
+@media print{body>aside,body>main,#notice,dialog button{display:none!important}dialog[open]{position:static;box-shadow:none;margin:0;border:0;width:100%;max-width:none}dialog::before{content:"DentalCare   /   Appointment summary"}dialog::backdrop{background:none}}
+

@@ -38,8 +38,24 @@ const Clinic = (() => {
       }))
     }
     const records=patients.slice(0,12).map((p,i)=>({patient:p.id,tooth:[16,23,24,45,36,37][i%6],doctor:i%3,date:day(undefined,-14-i),service:'Filling',notes:'Routine visit. Follow-up booked.'}))
+    for(const [tooth,condition,service] of [[11,'Healthy','Check-up'],[24,'Requires treatment','Consultation'],[26,'Planned','Crown fitting'],[36,'Completed','Filling'],[48,'Missing','Check-up']]){
+      records.push({patient:patients[0].id,tooth,doctor:0,date:day(undefined,-21),service,notes:'['+condition+'] Fictional chart entry.'})
+    }
     return {doctors,patients,services,visits,records}
   }
-  return {day,clock,teeth,seed,patientError,conflict,digits}
+  function available(candidate,visits,from=480,step=15){
+    const times=[]
+    for(let start=Math.max(480,Math.ceil(from/step)*step);start<1080;start+=step)
+      if(!conflict({...candidate,start},visits))times.push(start)
+    return times
+  }
+  function shiftDate(date,view,dir){
+    if(view!=='Month')return day(date,dir*(view==='Week'?7:1))
+    const d=new Date(date+'T12:00')
+    d.setDate(1);d.setMonth(d.getMonth()+dir)
+    return day(d)
+  }
+
+  return {available,shiftDate,day,clock,teeth,seed,patientError,conflict,digits}
 })()
 if(typeof module!=='undefined')module.exports=Clinic
