@@ -42,6 +42,18 @@ const Clinic = (() => {
       records.push({id:'T'+records.length,patient,tooth,doctor,date,service,
         notes:'['+condition+(follow?' / '+follow:'')+'] '+note})
     }
+    // Distribute history over different teeth while keeping today's roster stable.
+    let state=1729
+    const draw=n=>{state=state*16807%2147483647;return state%n}
+    const charts=patients.map((p,index)=>teeth.flat().filter(t=>index||![11,16,24,26,36,48].includes(t)))
+    const variants=[
+      'Previous findings reviewed. No new concerns recorded.',
+      'Polishing completed. Reviewed brushing technique.',
+      'Repaired the chipped edge and checked the contact.',
+      'Discussed treatment options and arranged a review.',
+      'Shade selected. Check the fit at the return visit.',
+      'Previous restoration reviewed. No adjustment needed.'
+    ]
     const times=[[480,570,645,810,960],[510,615,765,855,1005],[480,585,690,825,930]]
     for(let d=-28;d<=14;d++){
       const date=day(undefined,d)
@@ -53,11 +65,13 @@ const Clinic = (() => {
           ['Completed','Cancelled','Completed','Completed','Arrived','Arrived','Cancelled'][i]||'Booked'
         const id='V'+visits.length
         if(!d&&i===1)missed.push(id)
-        const s=(i*5+Math.abs(d)*7+doctor*2)%6
+        const s=d?draw(services.length):(i*5+doctor*2)%6
         visits.push({id,patient:p.id,doctor,date,start,duration:[60,45,60,45,30][(i+5)%5],service:services[s],status})
         if(status==='Completed'){
-          const t=teeth[(i+Math.abs(d))%2][(j*3+Math.abs(d))%16]
-          entry(p.id,t,doctor,date,services[s],...notes[s],s===3||s===4?day(date,30):'')
+          const choices=charts[patients.indexOf(p)]
+          const [t]=choices.splice(draw(choices.length),1)
+          const note=draw(2)?variants[s]:notes[s][1]
+          entry(p.id,t,doctor,date,services[s],notes[s][0],note,s===3||s===4?day(date,30):'')
         }
       }))
     }
