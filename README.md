@@ -18,9 +18,9 @@ DentalCare began on **13 October 2026**, the start date in the project charter. 
 
 The [delivery plan](PLAN.md) describes the work packages and estimates. The [commit log](https://github.com/tarekjundi10/Dental-Clinic-Management-System/commits/main) dates the changes published in this repository.
 
-## December 20 release
+## December 21 release
 
-Use **Explore the demo** with fictional patients. Under **Clinic**, reset the demo before a rehearsal. Use **My profile** to change roles. A real receptionist uses a separate staff account.
+Choose **Receptionist** or **Dentist** under **Explore the demo**. Both profiles share 48 fictional patients, 510 appointments and 333 chart entries in the current browser. The sample schedule uses 11:30 local demo time. A fresh reset generates dates around today. Under **Clinic**, reset the demo before a rehearsal. Use **My profile** to change roles. A real receptionist uses a separate staff account.
 
 - Open **Schedule** and choose Day, Week, Month or List. Drag a booked visit to another slot on the day grid, review the changes and save. Touch and keyboard users can choose Reschedule.
 - Press Ctrl+K or Cmd+K to find a patient. Choose Leyla Aras and open Dental chart as a dentist. The legend filters the chart. Each entry can include a condition and a follow-up date.
@@ -32,7 +32,7 @@ Use **Explore the demo** with fictional patients. Under **Clinic**, reset the de
 
 ## Staff profiles
 
-Open **My profile** from the sidebar or **Clinic**. **Switch account** accepts a separate staff login. **Sign out** ends the session. Dentist accounts can preview the receptionist interface without changing their assigned role. Changes in this preview still affect the shared workspace. Use **Explore the demo** for isolated practice with fictional records.
+Firebase sign-in starts after form submission. Staff sessions are in memory and end on reload. Open **My profile** from the sidebar or **Clinic**. **Switch account** accepts a separate staff login. **Sign out** ends the session. Dentist accounts can preview the receptionist interface without changing their assigned role. Changes in this preview still affect the shared workspace. Use **Explore the demo** for isolated practice with fictional records.
 
 ## Run locally
 
@@ -43,7 +43,7 @@ node --env-file=.env.local build.mjs --manual
 python -m http.server 4173 --directory dist
 ```
 
-For a demo without credentials, serve the web folder directly with `python -m http.server 4173 --directory web`. Select **Explore the demo** to work offline with fictional records. Select Sign in to use the Firebase workspace when configured; the Firebase browser SDK is loaded from its official CDN.
+For a demo without credentials, serve the web folder directly with `python -m http.server 4173 --directory web`. Choose either demo profile to work offline with fictional records. Select Sign in to use the Firebase workspace when configured; the Firebase browser SDK is loaded from its official CDN.
 
 ## Daily workflow
 
@@ -51,11 +51,11 @@ The overview lists visits in time order. Select a waiting patient to open their 
 
 ## Try a complete visit
 
-1. Select **Explore the demo**, then open **Clinic → Reset demo data** if you need a fresh rehearsal. This replaces local demo edits.
+1. Select **Receptionist** under **Explore the demo**, then open **Clinic → Reset demo data** if you need a fresh rehearsal. This replaces local demo edits.
 2. In **Patients**, add a fictional patient with a unique phone number and a birth date.
 3. Choose **New appointment**. With Dr. Elif Yılmaz selected, try 08:00 today for 30 minutes. The existing 08:00–09:00 visit blocks the request.
 4. Change the start to 09:00. The visit now fits before 09:30. Select it on the schedule and check the patient in.
-5. Reopen the appointment, choose **Patient record**, select tooth 26 and record a procedure. Refresh and search for the patient to verify persistence.
+5. Switch to **Dentist** from the profile, reopen the appointment, choose **Patient record** and **Dental chart**, select tooth 26 and record a procedure. Refresh and search for the patient to verify persistence.
 6. Switch to Receptionist from Clinic → Switch role. The clinical chart disappears. Switch back to Dentist to see it again.
 
 ## What the schedule enforces
