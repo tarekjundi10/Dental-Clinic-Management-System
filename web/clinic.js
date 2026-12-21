@@ -24,24 +24,55 @@ const Clinic = (() => {
     if(hit)return `This ${hit.doctor===v.doctor?'dentist':'patient'} already has a visit from ${clock(hit.start)} to ${clock(hit.start+hit.duration)}. Choose another slot.`
   }
   function seed(){
-    const names=['Leyla Aras','Emre Aydın','Selin Kaya','Omar Malik','Nora Demir','Ali Deniz','Mina Aksoy','Jon Bell','Lara Taş','Zeynep Can','Adam Ali','Cem Acar','Sofia Santos','Kerem Deniz','Amira Kılıç','Eva Green','Ayla Öztürk','Arda Bulut']
+    const names=['Leyla Aras','Emre Aydın','Selin Kaya','Omar Malik','Nora Demir','Ali Deniz','Mina Aksoy','Jon Bell','Lara Taş','Zeynep Can','Adam Ali','Cem Acar','Sofia Santos','Kerem Deniz','Amira Kılıç','Eva Green','Ayla Öztürk','Arda Bulut','Ada Tan','Ozan Tekin','Jade Parker','Burak Öz','Hana Nasser','Efe Çetin','Talia West','Lina Mansour','Derya Akın','Leo Morris','Ezgi Polat','Eren Uslu','Melis Yavuz','Rana Omar','Dina Ray','Eva Lopez','Bora Kara','Sami Salem','Maya Kim','Aslı Şen','Darin Noor','Levent Koç','Nadia Abbas','Elif Gür','Iris Brown','Yusuf Alp','Ekin Su','Lucy Martin','Nina Park','Aras Özkan']
     const doctors=['Dr. Elif Yılmaz','Dr. Can Erdem','Dr. Asya Çelik']
     const patients=names.map((name,i)=>({id:'P'+(1041+i),name,phone:'+1 202 555 01'+pad(i),dob:(1980+i*7%26)+'-'+pad(i%12+1)+'-'+pad(i%26+1)}))
     const services=['Check-up','Cleaning','Filling','Consultation','Crown fitting','Follow-up']
-    const visits=[]
-    for(let d=-3;d<=5;d++){
-      const times=[[480,570,645,810,960],[510,615,765,855,1005],[480,585,690,825,930]]
+    const visits=[],records=[],missed=[]
+    // Repeatable cases keep the walkthrough reliable across rehearsal resets.
+    const notes=[
+      ['Healthy','No changes since the previous examination.'],
+      ['Completed','Cleaning completed. Reviewed home care.'],
+      ['Filling','Composite filling placed. Bite checked.'],
+      ['Requires treatment','Reviewed the worn restoration. Discuss options at the next visit.'],
+      ['Planned','Digital impression taken. Return for the final fitting.'],
+      ['Completed','Patient reports no discomfort since the last visit.']
+    ]
+    function entry(patient,tooth,doctor,date,service,condition,note,follow){
+      records.push({id:'T'+records.length,patient,tooth,doctor,date,service,
+        notes:'['+condition+(follow?' / '+follow:'')+'] '+note})
+    }
+    const times=[[480,570,645,810,960],[510,615,765,855,1005],[480,585,690,825,930]]
+    for(let d=-28;d<=14;d++){
+      const date=day(undefined,d)
       times.forEach((starts,doctor)=>starts.forEach((start,j)=>{
-        let i=j*3+doctor
-        if(d && (i+d)%4===0)return
-        visits.push({id:'V'+visits.length,patient:patients[(i+d+18)%18].id,doctor,date:day(undefined,d),start,duration:[60,45,75,45,60][(i+5)%5],service:services[(i+doctor*2)%6],status:d<0||(!d && i<2)?'Completed':!d&&i===2?'Arrived':'Booked'})
+        const i=j*3+doctor
+        if(d && (i+Math.abs(d)*3)%7<Math.abs(d)%4)return
+        const p=patients[(i+7*d+48*10)%48]
+        const status=d<0?(i===12&&d%3===0?'Cancelled':'Completed'):d>0?'Booked':
+          ['Completed','Cancelled','Completed','Completed','Arrived','Arrived','Cancelled'][i]||'Booked'
+        const id='V'+visits.length
+        if(!d&&i===1)missed.push(id)
+        const s=(i*5+Math.abs(d)*7+doctor*2)%6
+        visits.push({id,patient:p.id,doctor,date,start,duration:[60,45,60,45,30][(i+5)%5],service:services[s],status})
+        if(status==='Completed'){
+          const t=teeth[(i+Math.abs(d))%2][(j*3+Math.abs(d))%16]
+          entry(p.id,t,doctor,date,services[s],...notes[s],s===3||s===4?day(date,30):'')
+        }
       }))
     }
-    const records=patients.slice(0,12).map((p,i)=>({patient:p.id,tooth:[16,23,24,45,36,37][i%6],doctor:i%3,date:day(undefined,-14-i),service:'Filling',notes:'Routine visit. Follow-up booked.'}))
-    for(const [tooth,condition,service] of [[11,'Healthy','Check-up'],[24,'Requires treatment','Consultation'],[26,'Planned','Crown fitting'],[36,'Completed','Filling'],[48,'Missing','Check-up']]){
-      records.push({patient:patients[0].id,tooth,doctor:0,date:day(undefined,-21),service,notes:'['+condition+'] Fictional chart entry.'})
+    const cases=[
+      [11,0,'Healthy','Enamel intact at the routine examination.'],
+      [24,3,'Requires treatment','Review the existing restoration at the next appointment.'],
+      [26,4,'Planned','Crown fitting planned after the review.'],
+      [36,2,'Completed','Restoration complete. Contact checked.'],
+      [48,0,'Missing','Previous extraction recorded in the chart.'],
+      [16,2,'Filling','Replaced an older filling. Review at the next visit.']
+    ]
+    for(const [tooth,s,condition,note] of cases){
+      entry(patients[0].id,tooth,0,day(undefined,-1),services[s],condition,note,[16,26].includes(tooth)?day(undefined,7):'')
     }
-    return {doctors,patients,services,visits,records}
+    return {doctors,patients,services,visits,records,missed,seedDate:day()}
   }
   function available(candidate,visits,from=480,step=15){
     const times=[]

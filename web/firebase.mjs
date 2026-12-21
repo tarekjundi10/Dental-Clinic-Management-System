@@ -1,5 +1,5 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {initializeAuth,inMemoryPersistence,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {getFirestore,collection,doc,getDocFromServer,getDocsFromServer,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 // Firebase's browser configuration identifies this project. It contains no service-account credentials.
@@ -15,7 +15,7 @@ const config={
   messagingSenderId:'1034894331754',
   appId:'1:1034894331754:web:04e653b902c70a75c7df13'
 };
-const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app);
+const app=initializeApp(config),auth=initializeAuth(app,{persistence:inMemoryPersistence}),db=getFirestore(app);
 const revision=doc(db,'clinic','state');
 const roleRef=uid=>doc(db,'staff',uid);
 const rows=async name=>(await getDocsFromServer(collection(db,name))).docs.map(s=>({...s.data(),id:s.id}));

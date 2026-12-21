@@ -3,9 +3,9 @@ const {day,clock,teeth,seed,patientError,conflict,digits}=Clinic
 const $=id=>document.getElementById(id)
 let receptionPreview=false
 const viewingRole=()=>mode==='cloud'&&receptionPreview?'Receptionist':role
-const key='dentalcare.demo.1'
+const key='dentalcare.demo.3'
 let data=seed(),storage=true,mode='login',cloud,cloudUser=null,cloudVersion=-1,busy=false,revisionSession=0
-let loginMessage='Connecting to Firebase…',loginError='',authReady=false,cloudSessionStop
+let loginMessage='',loginError='',agendaFilter='All'
 let date=day(),page='Schedule',filter=-1,person='',tooth=0,role='Dentist',view='Calendar',timer
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const uid=()=>crypto.randomUUID()
@@ -33,37 +33,56 @@ function saveDemo(message){
   $('modal').close();render();notify(storage?message:'Storage unavailable. Changes last until refresh.')
 }
 const newPatientId=()=> 'P-'+uid().replace(/-/g,'').slice(0,12).toUpperCase()
-function resetNavigation(){tab='Overview';events=[];chartFilter='';procedure='';receptionPreview=false;date=day();page='Overview';person='';tooth=0;filter=-1;view='Calendar'}
-function activateDemo(){
-  ++revisionSession;mode='demo';cloudUser=null;role='Dentist';cloudVersion=-1
+function resetNavigation(){agendaFilter='All';tab='Overview';events=[];chartFilter='';procedure='';receptionPreview=false;date=day();page='Overview';person='';tooth=0;filter=-1;view='Calendar'}
+function activateDemo(selectedRole){
+  ++revisionSession;mode='demo';cloudUser=null;role=selectedRole;cloudVersion=-1
   try{data=JSON.parse(localStorage.getItem(key))||seed();storage=true}catch{data=seed();storage=false}
   resetNavigation();$('modal').close();render()
-  if(cloud)cloud.logout().catch(()=>{})
+  if(data.seedDate!==day())notify('Saved demo loaded. Reset under Clinic for a fresh schedule.')
 }
 function showLogin(){
-  ++revisionSession;mode='login';cloudUser=null;cloudVersion=-1;data=seed();role='Dentist';resetNavigation();$('modal').close();render()
+  loginMessage='';loginError='';++revisionSession;mode='login';cloudUser=null;cloudVersion=-1;data=seed();role='Dentist';resetNavigation();$('modal').close();render()
 }
 function showLoginScreen(){
   document.body.classList.add('login-view')
   $('sidebar').innerHTML='';$('bar').innerHTML=''
-  $('page').innerHTML=`<div class="studio" aria-hidden="true"></div><section class="login-card"><div class="login-brand">${icon('tooth')} DentalCare</div><h1>Welcome back</h1><p>Sign in to your clinic workspace.</p><form id="login-form">${field('Email address','email','','email','autocomplete="username"')}${field('Password','password','','password','autocomplete="current-password"')}<button class="primary login-submit" ${!authReady||busy?'disabled':''}>Sign in</button></form><p id="login-status" role="status">${esc(loginMessage)}</p><p class="danger" role="alert">${esc(loginError)}</p>${cloudUser?btn('Sign out','logout') : ''}${!cloud&&loginError?btn('Retry Firebase','retryCloud'):''}<div class="login-local">${btn('Explore the demo →','localDemo','quiet')}<small>Use fictional data only. Demo edits stay on this device.</small></div></section>`
+  $('page').innerHTML=`<div class="studio" aria-hidden="true"></div>
+  <section class="login-card">
+    <div class="login-brand">${icon('tooth')}DentalCare</div>
+    <h1>Staff sign in</h1><p>Use your clinic email and password.</p>
+    <form id="login-form">
+      ${field('Email address','email','','email','autocomplete="username" placeholder="name@clinic.com"')}
+      ${field('Password','password','','password','autocomplete="current-password" placeholder="Enter password"')}
+      <button type="submit" class="primary login-submit" ${busy?'disabled':''}>${busy?'Signing in…':'Sign in'}${icon('right')}</button>
+    </form>
+    <p id="login-status" role="status">${esc(loginMessage)}</p><p class="danger" role="alert">${esc(loginError)}</p>
+    ${cloudUser?btn('Sign out','logout'):''}
+    <section class="examples"><h3>Explore the demo</h3>
+      <div>${btn(icon('Schedule')+'Receptionist','localDemo:Receptionist')+btn(icon('tooth')+'Dentist','localDemo:Dentist')}</div>
+      <small>Fictional patients. Changes stay in this browser.</small>
+    </section>
+  </section>`
   $('login-form').onsubmit=async e=>{
-    e.preventDefault();if(!cloud||busy)return
-    const f=Object.fromEntries(new FormData(e.target));busy=true;loginError='';loginMessage='Signing in…';render()
-    try{await cloud.login(f.email.trim(),f.password)}catch{loginError='Sign-in failed. Check the email and password or contact the project administrator.';loginMessage=''}finally{busy=false;if(mode==='login')render()}
+    e.preventDefault()
+    if(busy||mode!=='login'||e.submitter!==e.target.querySelector('.login-submit'))return
+    const f=Object.fromEntries(new FormData(e.target))
+    busy=true;loginError='';loginMessage='';render()
+    try{
+      if(!cloud)cloud=await import('./firebase.mjs')
+      await cloud.login(f.email.trim(),f.password)
+      if(!cloudSessionStop)cloudSessionStop=cloud.observe(onSession)
+    }catch{
+      loginError=cloud?'Sign-in failed. Check your credentials and connection.':'Clinic sign-in is unavailable. Check your connection or try the demo.'
+    }finally{busy=false;if(mode==='login')render()}
   }
 }
-async function startCloud(){
-  if(cloud)return
-  loginError='';loginMessage='Connecting to Firebase…';render()
-  try{
-    cloud=await import('./firebase.mjs');authReady=true
-    cloudSessionStop=cloud.observe(state=>{
+let cloudSessionStop
+function onSession(state){
       if(mode==='demo')return
       if(state.kind==='ready'){
         const changedSession=mode!=='cloud'||cloudUser?.uid!==state.user.uid||role!==state.role
         if(changedSession){++revisionSession;resetNavigation();$('modal').close()}
-        mode='cloud';cloudUser=state.user;role=state.role;cloudVersion=state.version;data=state.data
+        loginMessage='';loginError='';mode='cloud';cloudUser=state.user;role=state.role;cloudVersion=state.version;data=state.data
         if(person&&!patient(person)){person='';tooth=0}render();return
       }
       if(mode==='cloud'||cloudUser?.uid!==state.user?.uid)++revisionSession
@@ -71,8 +90,6 @@ async function startCloud(){
       loginMessage=state.kind==='loading'?'Loading clinic workspace…':state.kind==='signed-out'?'':''
       loginError=state.kind==='denied'?'Your account is signed in, but has no assigned clinic role. Ask the project administrator.':state.kind==='error'?'Unable to access the cloud workspace. Verify Firestore rules, the staff document, and your internet connection.':''
       render()
-    })
-  }catch{authReady=false;loginMessage='';loginError='Firebase could not load. Check your internet connection or use the local demo.';if(mode==='login')render()}
 }
 async function saveOperation(operation,message,after=()=>{}){
   if(busy)return 'A change is already being saved.'
@@ -99,8 +116,9 @@ function render(){
   if(mode==='login'){showLoginScreen();return}
   document.body.classList.remove('login-view')
   $('sidebar').innerHTML=`<div class="brand">${icon('tooth')}DentalCare</div>
+    ${mode==='demo'?btn(icon('down')+role+' demo','profile','identity'):''}
     <nav><small>Workspace</small>${['Overview','Schedule','Patients','Clinic'].map(n=>btn(icon(n)+'<span>'+n+'</span>',n,page===n?'active':'',n)).join('')}</nav>
-    <div class="asideBottom">${btn(icon('left')+'<span>Collapse menu</span>','compact','fold','Toggle sidebar')}<small>${mode==='cloud'?'Cloud workspace':'Local demo'}</small><p>Fictional patients only</p>
+    <div class="asideBottom">${mode==='demo'?btn('Exit demo','cloudLogin','exitDemo'):''}${btn(icon('left')+'<span>Collapse menu</span>','compact','fold','Toggle sidebar')}<small>${mode==='cloud'?'Cloud workspace':'Demo · 11:30'}</small><p>Fictional patients only</p>
     ${btn(avatar(mode==='cloud'?cloudUser.email||'Staff':role==='Dentist'?data.doctors[0]:'Deniz Aral',0)+`<span>${mode==='cloud'?esc(cloudUser.email||'Staff member'):role==='Dentist'?data.doctors[0]:'Deniz Aral'}<small>${receptionPreview?'Receptionist preview':role}</small></span>`+icon('down'),'profile','account','My profile')}</div>`
   $('bar').innerHTML=`<h1>${person?"Patient record":page}</h1><div class="row">${btn(icon('tooth'),'profile','mobileProfile','Staff profile')}${btn(icon('search')+'Find patient <kbd>Ctrl K</kbd>','search','quiet')+btn(icon('plus')+(page==='Patients'&&!person?'Add patient':'New appointment'),page==='Patients'&&!person?'newPatient':'book','primary')}</div>`
   $('page').innerHTML=(receptionPreview?'<div class="tools" style="margin-bottom:18px"><b>Receptionist preview</b>'+btn('Return to dentist','endPreview')+'</div>':'')+({Schedule:schedule,Patients:directory,Overview:overview,Clinic:clinic})[page]()
@@ -130,7 +148,8 @@ function toothIcon(n){
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${outline}"/></svg>`
 }
 function overview(){
-  const list=data.visits.filter(v=>v.date===day()&&v.status!=='Cancelled').sort((a,b)=>a.start-b.start)
+  const all=data.visits.filter(v=>v.date===day()).sort((a,b)=>a.start-b.start)
+  const list=all.filter(v=>v.status!=='Cancelled').sort((a,b)=>a.start-b.start)
   const count=status=>list.filter(v=>v.status===status).length
   const arrived=count('Arrived'),done=count('Completed'),booked=count('Booked')
   const queue=list.filter(v=>v.status==='Arrived')
@@ -140,16 +159,30 @@ function overview(){
     const free=Array.from({length:20},(_,k)=>480+k*30).find(m=>m>=minutesNow()&&!visits.some(v=>v.start<m+30&&m<v.start+v.duration))
     return `<article><div class="row">${avatar(name,i)}<div><b>${name}</b><small>${visits.length} visits · ${Math.round(minutes/6)}% booked</small></div></div><div class="meter"><i style="width:${minutes/6}%"></i></div>${free===undefined?'<small>No slots left today</small>':btn('First open slot · '+clock(free)+icon('right'),'free:'+i+':'+free,'free')}</article>`
   }).join('')
-  return `<div class="today"><div><small>${nice(day(),{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</small><h2>Today at the clinic</h2></div>${btn(icon('Schedule')+'View schedule','todayPlan')}</div>
-  <div class="dashboard"><div><section class="summary">${[['Appointments',list.length],['Waiting',arrived],['Completed',done],['Open slots',openSlots()],['Cancelled',numberToday('Cancelled')],[mode==='demo'?'No-shows':'Overdue',missedToday()]].map(([s,n])=>`<div><small>${s}</small><strong>${n}</strong></div>`).join('')}</section>${trend()}
-  <div class="today"><h3>Today’s appointments</h3><small>08:00 – 18:00</small></div>${listing(list)}</div>
-  <div class="rail"><div class="waiting"><div class="row">${icon('time')} Waiting room <b>${arrived}</b></div>${queue.map(v=>btn(esc(patient(v.patient).name)+' · '+waitTime(v)+icon('right'),'visit:'+v.id)).join('')||'<p>No patients waiting</p>'}</div>
-  <h3>Dentist availability</h3><div class="sheet">${load}</div>${btn(icon('plus')+'Register patient','newPatient','register')}${activity()}</div></div>`
+  const filters=[['All',all.length],['Booked',booked],['Waiting',arrived],['Completed',done],['Cancelled',all.filter(v=>statusOf(v)==='Cancelled').length]]
+  if(mode==='demo')filters.push(['No-show',missedToday()])
+  const shown=all.filter(v=>agendaFilter==='All'||statusOf(v)===(agendaFilter==='Waiting'?'Arrived':agendaFilter))
+  const title=viewingRole()==='Dentist'?'Clinical overview':'Front desk'
+  const queueRow=v=>btn(avatar(patient(v.patient).name,v.doctor)+`<span>${esc(patient(v.patient).name)}<small>${data.doctors[v.doctor]} · ${waitTime(v)}</small></span>`+icon('right'),'visit:'+v.id)
+  return `<div class="today"><div><small>${nice(day(),{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</small>
+  <h2>${title}</h2></div><div class="row">${btn(icon('Patients')+'Register patient','newPatient')+btn(icon('Schedule')+'Schedule','todayPlan')}</div></div>
+  <section class="pulse">${[['Visits today',list.length,'Booked, waiting or complete','Schedule'],['Waiting room',arrived,'Checked in','Patients'],['Completed',done,'Visits finished today','tooth'],['Open slots',openSlots(),'30 minutes each','time']].map(([label,n,hint,symbol])=>`<div>${icon(symbol)}<span>${label}</span><strong>${n}</strong><small>${hint}</small></div>`).join('')}</section>
+  <div class="dashboard"><div><section class="agenda sheet"><div class="tools"><h3>Today’s appointments</h3><small>${mode==='demo'?'Demo clock · 11:30':'08:00 – 18:00'}</small></div>
+  <div class="filters">${filters.map(([s,n])=>btn(s+' <b>'+n+'</b>','agenda:'+s,agendaFilter===s?'on':'')).join('')}</div>
+  ${listing(shown)}</section>${trend()}</div>
+  <div class="rail"><div class="waiting"><div class="row">Waiting room <b>${arrived}</b></div>${queue.map(queueRow).join('')||'<p>No patients waiting</p>'}</div>
+  ${viewingRole()==='Dentist'?reviews():''}
+  <h3>Dentist availability</h3><div class="sheet">${load}</div>${activity()}</div></div>`
+}
+function reviews(){
+  const upcoming=data.records.filter(r=>detail(r).follow>=day()).sort((a,b)=>detail(a).follow.localeCompare(detail(b).follow)).slice(0,3)
+  if(!upcoming.length)return ''
+  return '<h3>Upcoming reviews</h3><div class="sheet reviews">'+upcoming.map(r=>btn(`<span>${esc(patient(r.patient).name)}<small>Tooth ${r.tooth} · ${esc(r.service)}</small></span><b>${nice(detail(r).follow,{day:'numeric',month:'short'})}</b>`,'review:'+r.patient+':'+r.tooth)).join('')+'</div>'
 }
 function profilePanel(){
   const identity=mode==='cloud'?cloudUser.email||'Staff member':role==='Dentist'?data.doctors[0]:'Deniz Aral'
   const summary='<div class="profile">'+avatar(identity,0)+'<div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(identity)+'</b><small>'+role+' · '+(mode==='cloud'?'Staff account':'Local demo')+'</small></div></div>'
-  if(mode==='demo')return modal('My profile',summary+'<p>Choose a demo role. Only dentists can see the treatment chart.</p><div class="row wrap">'+['Dentist','Receptionist'].map(r=>btn(r,'switch:'+r,role===r?'primary':'')).join('')+'</div>')
+  if(mode==='demo')return modal('My profile',summary+'<p>Choose a demo role. Only dentists can see the treatment chart.</p><div class="row wrap">'+['Dentist','Receptionist'].map(r=>btn(r,'switch:'+r,role===r?'primary':'')).join('')+'</div><footer>'+btn('Exit demo','cloudLogin')+'</footer>')
   const preview=role==='Dentist'?'<p>Preview reception with your current account. Bookings and patient edits still save to the shared clinic.</p>'+btn(receptionPreview?'Return to dentist':'Preview receptionist view',receptionPreview?'endPreview':'preview','primary'):'<p>You can register patients, manage appointments and check in arrivals.</p>'
   modal('My profile',summary+preview+'<p>To use a separate staff account, sign in with its email and password.</p><footer>'+btn('Switch account','changeAccount')+btn('Sign out','logout','danger')+'</footer>')
 }
@@ -162,7 +195,7 @@ function changeAccount(){
   })
 }
 function clinic(){
-  return `${mode==='cloud'?'<h2>My account</h2><p>'+esc(cloudUser.email||'Staff member')+' · '+role+'</p><h3>Scheduling roster</h3><p>Roster names are fictional. Staff sign-ins are managed separately.</p>':'<h2>Clinic team</h2>'}<div class="sheet">${[...data.doctors,'Deniz Aral','Selma Eren'].map((n,i)=>`<div class="person">${avatar(n,i)}<b>${n}</b>${i<3?'Dentist':'Receptionist'}</div>`).join('')}</div><h3>${mode==='cloud'?'Cloud workspace':'Demo settings'}</h3><p>Clinic hours are 08:00-18:00. Dates and times use the browser's local clock.</p><p>${mode==='cloud'?'Changes sync across authorized devices. Your role is assigned by the project administrator.':(storage?'Records stay in this browser.':'Browser storage unavailable.')+' The role switch simulates access for a demonstration.'} Use fictional data only.</p><div class="row wrap">${mode==='cloud'?btn('My profile','profile','primary')+btn('Switch account','changeAccount'):btn('Switch role','role')+btn('Reset demo data','reset','danger')+btn('Cloud sign in','cloudLogin','primary')}</div>`
+  return `${mode==='cloud'?'<h2>My account</h2><p>'+esc(cloudUser.email||'Staff member')+' · '+role+'</p><h3>Scheduling roster</h3><p>Roster names are fictional. Staff sign-ins are managed separately.</p>':'<h2>Clinic team</h2>'}<div class="sheet">${[...data.doctors,'Deniz Aral','Selma Eren'].map((n,i)=>`<div class="person">${avatar(n,i)}<b>${n}</b>${i<3?'Dentist':'Receptionist'}</div>`).join('')}</div><h3>${mode==='cloud'?'Cloud workspace':'Demo settings'}</h3><p>Clinic hours are 08:00-18:00. ${mode==='demo'?'The demo clock is fixed at 11:30.':'Times use the local clock.'}</p><p>${mode==='cloud'?'Changes sync across authorized devices. Your role is assigned by the project administrator.':(storage?'Records stay in this browser.':'Browser storage unavailable.')+' The role switch simulates access for a demonstration.'} Use fictional data only.</p><div class="row wrap">${mode==='cloud'?btn('My profile','profile','primary')+btn('Switch account','changeAccount'):btn('Switch role','role')+btn('Reset demo data','reset','danger')+btn('Cloud sign in','cloudLogin','primary')}</div>`
 }
 function results(q=''){
   const matches=data.patients.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.id.toLowerCase().includes(q.toLowerCase())||(digits(q)&&digits(p.phone).includes(digits(q))))
@@ -170,7 +203,7 @@ function results(q=''){
 }
 const searchBar=()=>`<label class="search">${icon('search')}<input id="query" placeholder="Search by name, phone or ID" aria-label="Patient search"></label><div class="sheet" id="results">${results()}</div>`
 function directory(){
-  if(!person)return searchBar()
+  if(!person)return `<div class="directoryTitle"><h2>Patient directory</h2><small>${data.patients.length} registered patients</small></div>`+searchBar()
   const p=patient(person);if(!p){person='';return searchBar()}
   const history=(viewingRole()==='Dentist'?data.records:[]).filter(r=>r.patient===person).sort((a,b)=>b.date.localeCompare(a.date))
   return `${btn(icon('left')+'All patients','Patients','quiet')}<div class="profile">${avatar(p.name,1)}<div><h2>${esc(p.name)}</h2><small>${p.id} &nbsp; / &nbsp; ${nice(p.dob)} &nbsp; / &nbsp; ${esc(p.phone)}</small></div>${btn('Edit details','editPatient')}</div>${patientTabs(p,history)}`
@@ -235,13 +268,21 @@ document.addEventListener('click',e=>{
   const button=e.target.closest('[data-do]');if(!button)return
   const [action,id,val]=button.dataset.do.split(':')
   if(busy)return
-  if(action==='localDemo')return activateDemo()
-  if(action==='cloudLogin'){showLogin();if(!cloud)startCloud();else loginMessage='Sign in with your assigned staff account.';return render()}
-  if(action==='retryCloud')return startCloud()
-  if(action==='logout'){showLogin();loginMessage='Signing out…';render();return cloud?.logout().catch(()=>{loginError='Could not sign out. Please refresh and try again.';render()})}
+  if(action==='localDemo'&&mode==='login'&&['Dentist','Receptionist'].includes(id)){
+    cloudSessionStop?.();cloudSessionStop=undefined
+    if(cloudUser)cloud.logout().catch(()=>{})
+    return activateDemo(id)
+  }
+  if(action==='cloudLogin'&&mode==='demo')return showLogin()
+  if(action==='logout'){
+    cloudSessionStop?.();cloudSessionStop=undefined;showLogin()
+    return cloud?.logout().catch(()=>{loginError='Could not sign out. Refresh this tab.';render()})
+  }
   if(mode==='login')return
   const v=data.visits.find(a=>a.id===id)
   switch(action){
+    case 'agenda':agendaFilter=id;break
+    case 'review':if(viewingRole()==='Dentist'){page='Patients';person=id;tab='Dental chart';tooth=+val;chartFilter=''}break
     case 'compact':document.body.classList.toggle('compact');return
     case 'pane':tab=id;tooth=0;chartFilter='';break
     case 'condition':chartFilter=chartFilter===id?'':id;break
@@ -277,7 +318,7 @@ document.addEventListener('click',e=>{
     case 'edit':return booking(v)
     case 'advance':if(v){const status=v.status==='Booked'?'Arrived':'Completed';return saveOperation({type:'appointment',item:{...v,status},expected:{...v}},'Visit marked '+status.toLowerCase()).then(error=>{if(error)notify(error)})}return
     case 'cancel':return modal('Cancel this appointment?',`<p>${esc(patient(v.patient).name)}, ${nice(v.date)} at ${clock(v.start)}. This will free the slot.</p>`,'Cancel appointment',()=>saveOperation({type:'appointment',item:{...v,status:'Cancelled'},expected:{...v}},'Appointment cancelled'))
-    case 'reset':if(mode==='demo')return modal('Reset demo data?','<p>This replaces your demo edits in this browser with the original fictional records.</p>','Reset demo',()=>{events=[];data=seed();resetNavigation();role='Dentist';saveDemo('Demo reset')});return
+    case 'reset':if(mode==='demo')return modal('Reset demo data?','<p>This replaces your demo edits in this browser with the original fictional records.</p>','Reset demo',()=>{events=[];data=seed();resetNavigation();saveDemo('Demo reset')});return
     case 'role':if(mode==='demo')return modal('Switch demo role','<p>Receptionists manage bookings and registration. Dentists also see charts and treatment history.</p><div class="row">'+['Dentist','Receptionist'].map(r=>btn(r,'switch:'+r,role===r?'primary':'')).join('')+'</div>');return
     case 'switch':if(mode==='demo'&&['Dentist','Receptionist'].includes(id)){tab='Overview';tooth=0;role=id;$('modal').close()}break
   }
@@ -300,7 +341,7 @@ document.addEventListener('keydown',e=>{
 })
 let tab='Overview',chartFilter='',procedure='',events=[]
 const {available,shiftDate}=Clinic
-const minutesNow=()=>new Date().getHours()*60+new Date().getMinutes()
+const minutesNow=()=>mode==='demo'?690:new Date().getHours()*60+new Date().getMinutes()
 const past=v=>v.date<day()||v.date===day()&&v.start+v.duration<=minutesNow()
 const matches=v=>(filter<0||v.doctor===filter)&&(!procedure||v.service===procedure)
 const statusOf=v=>data.missed?.includes(v.id)?'No-show':v.status
@@ -352,7 +393,7 @@ function activity(id){
 }
 function waitTime(v){
   const event=events.find(e=>e.visit===v.id&&e.label.startsWith('Arrived'))
-  return event?`<span data-arrival="${event.at}">0 min</span>`:'Booked '+clock(v.start)
+  return event?`<span data-arrival="${event.at}">0 min</span>`:'Scheduled '+clock(v.start)
 }
 function trend(){
   const start=day(day(),-((new Date().getDay()+6)%7))
@@ -377,7 +418,7 @@ function patientTabs(p,history){
   const tabs=['Overview','Appointments',...(dentist?['Dental chart','Treatment history','Clinical notes']:[]),'Activity']
   if(!tabs.includes(tab))tab='Overview'
   const visits=data.visits.filter(v=>v.patient===p.id).sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)
-  const upcoming=visits.filter(v=>!past(v)&&['Booked','Arrived'].includes(v.status))
+  const upcoming=visits.filter(v=>v.status==='Arrived'||(!past(v)&&v.status==='Booked'))
   let out='<div class="ptabs">'+tabs.map(t=>btn(t,'pane:'+t,t===tab?'on':'')).join('')+'</div>'
   const agenda=list=>list.map(v=>`<h4>${nice(v.date)}</h4>${listing([v])}`).join('')||'<p class="empty">No visits here yet.</p>'
   if(tab==='Overview')return out+'<h3>Upcoming visits</h3>'+agenda(upcoming)+activity(p.id)
@@ -403,4 +444,4 @@ function patientTabs(p,history){
   }).join('')||'<p class="empty">No entries yet.</p>')+'</div>'
 }
 
-render();startCloud()
+render()
