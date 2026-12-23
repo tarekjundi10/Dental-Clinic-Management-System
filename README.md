@@ -92,10 +92,10 @@ The prototype rules deny unassigned users, prohibit browser-side role assignment
 
 | Team member | Responsibility |
 | --- | --- |
-| Tarek El Jundi | Project Manager and Lead Software Engineer |
-| Mahi Abdulkadir Ibrahim | Business Analyst and Requirements Lead |
-| Mouaz Kadah | Planning and Estimation Lead |
-| Abdur Rahman | Quality and Configuration Lead |
+| Tarek El Jundi | Project Manager & Developer |
+| Mahi Abdulkadir Ibrahim | Business Analyst |
+| Mouaz Kadah | Project Planner |
+| Abdur Rahman | QA Engineer |
 
 [Project board](https://github.com/users/tarekjundi10/projects/2/views/1) · [Delivery plan](PLAN.md) · [Issue tracker](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues)
 

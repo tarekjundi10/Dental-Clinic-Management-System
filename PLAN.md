@@ -1,6 +1,6 @@
 # DentalCare delivery plan
 
-**Baseline and current release.** The eleven issues below describe the original local demo. The later staff workspace uses Firebase Authentication and Firestore alongside the independent local demo. The current local suite passes 28 checks. Multi-device cloud acceptance and team rehearsal remain open.
+**Baseline and current release.** The eleven issues below describe the original local demo. The later staff workspace uses Firebase Authentication and Firestore alongside the independent local demo. On 23 December 2026, all 34 local tests passed. Multi-device cloud acceptance and team rehearsal remain open.
 
 The proposed defense schedule covers 17 management packages (46 person-hours) and four original demo packages (22 person-hours). Its 54-hour critical path includes the resource constraint on the engineer. The issue estimates below overlap that 68-hour model. Do not add the two totals. Neither baseline includes the later Firebase and interface revisions.
 
@@ -26,8 +26,8 @@ Reception registers a patient with a name, a unique normalized phone number and 
 |---|---|
 | Technical | Serve static files in a desktop browser. Verify booking logic in Node and rehearse the workflow in Edge. |
 | Economic | Require no paid cloud upgrade. Track student effort separately from hosting costs. |
-| Legal | Use invented records exclusively. Require a separate privacy and security assessment before handling actual data. |
-| Operational | Reception and dentist share a demonstration device. Separate workstations cannot yet share changes. |
+| Legal | Use fictional records. Türkiye’s Personal Data Protection Authority (KVKK) oversees compliance with [Law No. 6698](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law). Review privacy and security before clinical use. |
+| Operational | The local demo runs on one device. Verify the shared staff workspace with two separate accounts. |
 | Schedule | Keep a local copy ready and rehearse without depending on connectivity. |
 
 ## Effort and critical path
@@ -97,7 +97,7 @@ The six branches retain their IDs for traceability. 1 covers initiation, 2 requi
 | 2.2 | Acceptance | Mahi | 2 | 2.1 | 10 | 12 | 12 | 14 | 2 | Link each requirement to a pass condition | [#1](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/1) |
 | 2.3 | Feasibility | Mahi | 2 | 2.2 | 12 | 14 | 14 | 16 | 2 | Record a constraint for each TELOS dimension | [#2](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/2) |
 | 3.1 | Lifecycle | Tarek | 2 | 2.1, 1.3 | 10 | 12 | 10 | 12 | 0 | Explain which deliverables use iterations | [#3](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/3) |
-| 3.2 | WBS dictionary | Mouaz | 4 | 3.1 | 12 | 16 | 12 | 16 | 0 | Give each package an owner and completion rule | [#3](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/3) |
+| 3.2 | WBS dictionary | Mouaz | 4 | 3.1 | 12 | 16 | 12 | 16 | 0 | Give each package an owner and completion rule | [#13](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/13) |
 | 3.3 | Schedule | Mouaz | 4 | 3.2 | 16 | 20 | 56 | 60 | 40 | Reproduce the critical path from dependencies | [#3](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/3) |
 | 3.4 | Risk register | Mouaz | 2 | 3.3, 2.3 | 20 | 22 | 60 | 62 | 40 | Record owners, triggers and responses | [#4](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/4) |
 | 4.1 | Change review | Tarek | 2 | 2.3, 3.2 | 16 | 18 | 16 | 18 | 0 | Assess change impact against the baseline | [#6](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/6) |
@@ -110,7 +110,7 @@ The six branches retain their IDs for traceability. 1 covers initiation, 2 requi
 | 4.2 | QA checks | Abdur | 4 | 6.6 | 52 | 56 | 52 | 56 | 0 | Pass the automated suite and local patient journey | [#5](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/5) |
 | 4.5 | Access and sync tests | Abdur | 4 | 4.2 | 56 | 60 | 56 | 60 | 0 | Verify separate staff accounts and simultaneous edits | [#5](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/5) |
 | 4.3 | Audit and EVM | Abdur | 2 | 4.5, 6.4 | 60 | 62 | 60 | 62 | 0 | Reconcile test results with the change record | [#6](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/6) |
-| 4.4 | Status review | Mouaz | 2 | 3.4, 4.3 | 62 | 64 | 62 | 64 | 0 | Distinguish measured progress from examples | [#6](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/6) |
+| 4.4 | Status review | Mouaz | 2 | 3.4, 4.3 | 62 | 64 | 62 | 64 | 0 | Distinguish measured progress from examples | [#14](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/14) |
 | 5.1 | Integration | Tarek | 4 | 4.4 | 64 | 68 | 64 | 68 | 0 | Match deck figures to the delivery plan | [#7](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/7) |
 | 5.2 | Oral defense | Mahi | 2 | 5.1 | 68 | 70 | 68 | 70 | 0 | Time all four speakers and test the offline fallback | [#7](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/7) |
 | 5.3 | Retrospective | Abdur | 2 | 5.2 | 70 | 72 | 70 | 72 | 0 | Record a lesson and allocate follow-up work | [#7](https://github.com/tarekjundi10/Dental-Clinic-Management-System/issues/7) |
@@ -119,4 +119,4 @@ The six branches retain their IDs for traceability. 1 covers initiation, 2 requi
 
 Out of scope are online payments, insurance management, AI diagnosis, multi-branch management, public patient booking and native mobile apps.
 
-On 20 December, 28 automated checks passed locally. A fictional browser walkthrough covered registration, conflict rejection, adjacent booking, arrival, treatment and reception visibility. Separate-account testing, peer acceptance and a timed group rehearsal remain open. For the procedure see [Defense guide](DEFENSE.md).
+On 20 December, 28 automated checks passed locally. On 23 December, all 34 checks passed, including six tests for the demo data. A fictional browser walkthrough covered registration, conflict rejection, adjacent booking, arrival, treatment and reception visibility. Separate-account testing, peer acceptance and a timed group rehearsal remain open. For the procedure see [Defense guide](DEFENSE.md).
